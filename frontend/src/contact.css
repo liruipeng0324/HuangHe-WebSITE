@@ -1,0 +1,107 @@
+.contact-three-column {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.detail-panel,
+.contact-three-column,
+.contact-methods-card,
+.contact-form-card,
+.contact-brand-panel,
+.contact-map-card,
+.contact-method-item {
+  min-width: 0;
+}
+
+.detail-panel,
+.contact-methods-card,
+.contact-form-card,
+.contact-brand-panel {
+  animation: hh-card-reveal var(--hh-motion-reveal) var(--hh-ease-standard) both;
+}
+
+.contact-methods-card,
+.contact-form-card,
+.contact-brand-panel {
+  transition:
+    transform var(--hh-motion-fast) var(--hh-ease-standard),
+    box-shadow var(--hh-motion-fast) var(--hh-ease-standard),
+    border-color var(--hh-motion-fast) var(--hh-ease-standard);
+}
+
+.contact-methods-card:hover,
+.contact-methods-card:focus-within,
+.contact-form-card:hover,
+.contact-form-card:focus-within,
+.contact-brand-panel:hover,
+.contact-brand-panel:focus-within {
+  transform: translateY(-2px);
+  border-color: rgba(51, 126, 204, 0.22);
+  box-shadow: var(--hh-shadow-md);
+}
+
+.contact-method-item {
+  transition:
+    transform var(--hh-motion-fast) var(--hh-ease-standard),
+    background-color var(--hh-motion-fast) var(--hh-ease-standard),
+    border-color var(--hh-motion-fast) var(--hh-ease-standard),
+    box-shadow var(--hh-motion-fast) var(--hh-ease-standard);
+}
+
+.contact-method-item:hover,
+.contact-method-item:focus-visible {
+  transform: translateY(-1px);
+  background: rgba(217, 236, 255, 0.92);
+  border-color: rgba(51, 126, 204, 0.24);
+}
+
+.contact-method-item strong,
+.contact-form-status,
+.map-coordinates {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.contact-inline-form input,
+.contact-inline-form textarea {
+  transition:
+    border-color var(--hh-motion-fast) var(--hh-ease-standard),
+    box-shadow var(--hh-motion-fast) var(--hh-ease-standard),
+    background-color var(--hh-motion-fast) var(--hh-ease-standard);
+}
+
+.contact-inline-form input:focus-visible,
+.contact-inline-form textarea:focus-visible {
+  box-shadow: var(--hh-focus-ring);
+  border-color: var(--hh-blue-500);
+}
+
+.contact-map-card {
+  overflow: hidden;
+}
+
+.contact-brand-image img {
+  transform: scale(1);
+  transform-origin: center;
+  transition: transform var(--hh-motion-fast) var(--hh-ease-standard);
+}
+
+.contact-brand-panel:hover .contact-brand-image img,
+.contact-brand-panel:focus-within .contact-brand-image img {
+  transform: scale(1.02);
+}
+
+@media (max-width: 900px) {
+  .contact-three-column {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .contact-methods-card,
+  .contact-form-card,
+  .contact-brand-panel {
+    padding: 22px;
+  }
+}

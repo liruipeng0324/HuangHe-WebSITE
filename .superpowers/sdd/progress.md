@@ -1,0 +1,8 @@
+Task 1: complete (npm install/build verified, task review clean with Minor maintenance notes)
+Task 2: complete (data tests 4/4, fresh review clean)
+Task 3: complete (shared shell tests 5/5, build passed, review clean)
+Task 4: complete (homepage tests 4/4, build passed, review clean)
+Task 5: complete (combined tests 13/13, build passed, Chinese-copy regression corrected)
+Task 6: complete (internal page tests 3/3, build passed, independent review clean after UTF-8 copy hotfix; full regression 20/20)
+Task 7: complete (full regression 24/24, build passed, independent review clean)
+Task 8: partial (Django routes/API/assets/build verified; live browser acceptance pending persistent port 8000)
