@@ -19,7 +19,13 @@ describe('task 4 homepage refresh', () => {
     assert.match(appSource, /BrandStats\.vue/)
     assert.match(appSource, /<BrandStats/)
     assert.match(statsSource, /IntersectionObserver/)
-    assert.match(statsSource, /prefers-reduced-motion/)
+    assert.match(statsSource, /prefersReducedMotion/)
+    assert.match(statsSource, /if \(entry\.isIntersecting\) runAnimation\(\)/)
+    assert.match(statsSource, /else resetAnimation\(\)/)
+    assert.match(statsSource, /animatedValues\.value = normalizedStats\.value\.map\(\(\) => 1\)/)
+    assert.match(statsSource, /const precision = item\.value < 10 \? 1 : 0/)
+    assert.match(statsSource, /1800 \+ index \* 200/)
+    assert.match(statsSource, /\(\) => \{ animatedValues\.value\[index\] = item\.value \}/)
   })
 
   it('uses only local cable assets for the new homepage visuals', () => {
@@ -48,5 +54,6 @@ describe('task 4 homepage refresh', () => {
     assert.match(styleSource, /var\(--hh-blue-500\)/)
     assert.match(themeSource, /--hh-blue-50/)
     assert.match(themeSource, /--hh-blue-500/)
+    assert.match(styleSource, /\.about-stat strong\s*\{[\s\S]*color:\s*#e43835/)
   })
 })

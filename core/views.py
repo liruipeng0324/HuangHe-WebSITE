@@ -1,17 +1,19 @@
 import json
+from pathlib import Path
 
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.shortcuts import render
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import ensure_csrf_cookie
 
 from .models import ContactInquiry
 
+FRONTEND_INDEX = Path(__file__).resolve().parent.parent / 'frontend' / 'dist' / 'index.html'
 
+
+@ensure_csrf_cookie
 def home(request):
-    return render(request, 'index.html')
+    return HttpResponse(FRONTEND_INDEX.read_text(encoding='utf-8'), content_type='text/html; charset=utf-8')
 
 
-@csrf_exempt
 def contact_inquiry(request):
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'message': '仅支持 POST 请求'}, status=405)

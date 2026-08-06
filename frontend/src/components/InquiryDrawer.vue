@@ -1,6 +1,8 @@
 <script setup>
 import { computed, reactive, watch } from 'vue'
-import { NAlert, NButton, NDrawer, NDrawerContent, NForm, NFormItem, NInput } from 'naive-ui'
+import Button from 'primevue/button'
+import Drawer from 'primevue/drawer'
+import { csrfHeaders } from '../utils/csrf.js'
 
 const props = defineProps({
   show: {
@@ -23,15 +25,9 @@ const status = reactive({
   message: '',
 })
 
-const statusType = computed(() => {
-  if (status.phase === 'success') return 'success'
-  if (status.phase === 'server-error' || status.phase === 'network-error') return 'error'
-  return 'info'
-})
-
 const submitting = computed(() => status.phase === 'submitting')
 const success = computed(() => status.phase === 'success')
-const error = computed(() => status.phase === 'server-error' || status.phase === 'network-error')
+const errorStatus = computed(() => status.phase === 'server-error' || status.phase === 'network-error')
 
 watch(
   () => props.show,
@@ -43,8 +39,8 @@ watch(
   },
 )
 
-function closeDrawer() {
-  emit('update:show', false)
+function updateVisible(value) {
+  emit('update:show', value)
 }
 
 function resetForm() {
@@ -56,14 +52,16 @@ function resetForm() {
 
 async function submitInquiry() {
   status.phase = 'submitting'
-  status.message = '提交中…'
+  status.message = '提交中...'
 
   try {
     const response = await fetch('/api/contact-inquiries/', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...csrfHeaders(),
       },
+      credentials: 'same-origin',
       body: JSON.stringify(formValue),
     })
 
@@ -95,57 +93,47 @@ async function submitInquiry() {
 </script>
 
 <template>
-  <NDrawer
-    :show="show"
-    :width="520"
-    placement="right"
-    class="inquiry-panel"
-    @mask-click="closeDrawer"
-    @update:show="emit('update:show', $event)"
-  >
-    <NDrawerContent closable body-content-class="inquiry-drawer">
-      <template #header>
-        <p class="kicker inquiry-kicker">START A CONVERSATION</p>
-      </template>
+  <Drawer :visible="show" position="right" :style="{ width: 'min(100%, 520px)' }" :pt="{ root: { class: 'inquiry-panel' }, content: { class: 'inquiry-drawer' } }" @update:visible="updateVisible">
+    <template #header>
+      <p class="kicker inquiry-kicker">START A CONVERSATION</p>
+    </template>
 
-      <div class="inquiry-drawer-copy">
-        <h2>
-          告诉我们<br />
-          <em>您的需求。</em>
-        </h2>
-        <p>留下联系方式，我们的项目顾问将在一个工作日内与您联系。</p>
-      </div>
+    <div class="inquiry-drawer-copy">
+      <h2>
+        告诉我们<br />
+        <em>您的需求。</em>
+      </h2>
+      <p>留下联系方式，我们的项目顾问将在一个工作日内与您联系。</p>
+    </div>
 
-      <NForm class="inquiry-form" :model="formValue" @submit.prevent="submitInquiry">
-        <NFormItem label="姓名" path="name">
-          <NInput v-model:value="formValue.name" placeholder="请输入姓名" clearable />
-        </NFormItem>
+    <form class="inquiry-form" @submit.prevent="submitInquiry">
+      <label>
+        姓名
+        <input v-model="formValue.name" type="text" placeholder="请输入姓名" />
+      </label>
 
-        <NFormItem label="联系电话" path="phone">
-          <NInput v-model:value="formValue.phone" placeholder="请输入联系电话" clearable />
-        </NFormItem>
+      <label>
+        联系电话
+        <input v-model="formValue.phone" type="text" placeholder="请输入联系电话" />
+      </label>
 
-        <NFormItem label="公司" path="company">
-          <NInput v-model:value="formValue.company" placeholder="请输入公司名称" clearable />
-        </NFormItem>
+      <label>
+        公司
+        <input v-model="formValue.company" type="text" placeholder="请输入公司名称" />
+      </label>
 
-        <NFormItem label="需求描述" path="message">
-          <NInput
-            v-model:value="formValue.message"
-            type="textarea"
-            :autosize="{ minRows: 4, maxRows: 6 }"
-            placeholder="请描述您关注的产品、项目阶段或交付需求"
-          />
-        </NFormItem>
+      <label>
+        需求描述
+        <textarea v-model="formValue.message" rows="4" placeholder="请描述您关注的产品、项目阶段或交付需求"></textarea>
+      </label>
 
-        <NAlert v-if="submitting || success || error" :type="statusType" class="form-status">
-          {{ status.message }}
-        </NAlert>
+      <p v-if="submitting || success || errorStatus" class="form-status" :class="`is-${status.phase}`">
+        {{ status.message }}
+      </p>
 
-        <NButton attr-type="submit" type="primary" :loading="submitting" class="drawer-submit">
-          提交咨询
-        </NButton>
-      </NForm>
-    </NDrawerContent>
-  </NDrawer>
+      <Button type="submit" :loading="submitting" class="drawer-submit">
+        提交咨询
+      </Button>
+    </form>
+  </Drawer>
 </template>

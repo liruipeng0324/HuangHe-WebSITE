@@ -1,20 +1,30 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
-import ApplicationScenarios from './components/ApplicationScenarios.vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import AboutPage from './components/AboutPage.vue'
+import HonorsPage from './components/HonorsPage.vue'
 import InquiryDrawer from './components/InquiryDrawer.vue'
+import MarketPartners from './components/MarketPartners.vue'
+import MarketProjects from './components/MarketProjects.vue'
+import MarketNetwork from './components/MarketNetwork.vue'
+import PageHero from './components/PageHero.vue'
 import ProductSystem from './components/ProductSystem.vue'
+import ProductsHero from './components/ProductsHero.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import SiteHeader from './components/SiteHeader.vue'
-import { companyProfile, honorItems, newsItems } from './data/siteContent.js'
+import { createGsapContext, gsap, scrollFadeInAll } from './animations/gsap.js'
+import { companyProfile, newsItems } from './data/siteContent.js'
+import { csrfHeaders } from './utils/csrf.js'
 
 const currentPath = window.location.pathname
 const key = currentPath.split('/').filter(Boolean)[0] || 'about'
 const inquiryOpen = ref(false)
+let ctx = null
 const activeProductScenario = ref(new URLSearchParams(window.location.search).get('scenario') || '')
 
 const quickInquiry = reactive({
   name: '',
   phone: '',
+  company: '',
   message: '',
 })
 
@@ -147,19 +157,23 @@ const pageData = {
     breadcrumb: '联系我们',
     heroMeta: ['联系方式', '在线表单', '地图品牌卡', '移动端响应式'],
     methods: [
-      { label: '咨询热线', value: '027-85858233', href: 'tel:02785858233' },
-      { label: '移动电话', value: '13971119265', href: 'tel:13971119265' },
-      { label: '电子邮箱', value: '447635421@qq.com', href: 'mailto:447635421@qq.com' },
-      {
-        label: '公司地址',
-        value: companyProfile.address,
-        href: `https://maps.google.com/?q=${encodeURIComponent(companyProfile.address)}`,
-      },
+      { label: '联系电话', englishLabel: 'PHONE', values: ['027-85858233', '13971119265'], href: 'tel:02785858233', icon: '☎' },
+      { label: '公司地址', englishLabel: 'ADDRESS', value: '武汉市东西湖区将军四路22号', href: 'https://ditu.amap.com/search?query=%E6%AD%A6%E6%B1%89%E5%B8%82%E4%B8%9C%E8%A5%BF%E6%B9%96%E5%8C%BA%E5%B0%86%E5%86%9B%E5%9B%9B%E8%B7%AF22%E5%8F%B7', icon: '⌖' },
+      { label: '电子邮箱', englishLabel: 'EMAIL', value: '447635421@qq.com', href: 'mailto:447635421@qq.com', icon: '✉' },
     ],
+    mapEmbedUrl: 'https://ditu.amap.com/search?query=%E6%AD%A6%E6%B1%89%E5%B8%82%E4%B8%9C%E8%A5%BF%E6%B9%96%E5%8C%BA%E5%B0%86%E5%86%9B%E5%9B%9B%E8%B7%AF22%E5%8F%B7',
   },
 }
 
 const page = computed(() => pageData[key] || pageData.about)
+const navigationHero = {
+  about: { eyebrow: 'ABOUT US', title: '关于我们', englishTitle: 'ABOUT HUANGHE CABLE', image: '/cable-assets/navigation-hero/about.png', position: 'left-upper' },
+  products: { eyebrow: 'PRODUCT CENTER', title: '产品中心', englishTitle: 'PRODUCT CENTER', image: '/cable-assets/navigation-hero/products.png', position: 'left-upper' },
+  market: { eyebrow: 'MARKET & SERVICE', title: '市场与服务', englishTitle: 'MARKET & SERVICE', image: '/cable-assets/navigation-hero/market.png', position: 'left-center' },
+  news: { eyebrow: 'NEWS CENTER', title: '新闻资讯', englishTitle: 'NEWS CENTER', image: '/cable-assets/navigation-hero/news.png', position: 'left-center' },
+  honors: { eyebrow: 'HONORS & QUALIFICATIONS', title: '荣誉资质', englishTitle: 'HONORS & QUALIFICATIONS', image: '/cable-assets/navigation-hero/honors.png', position: 'left-center' },
+  contact: { eyebrow: 'CONTACT US', title: '联系我们', englishTitle: 'CONTACT US', image: '/cable-assets/navigation-hero/contact.png', position: 'left-center' },
+}
 const heroMeta = computed(() => page.value.heroMeta || [])
 const hasNewsItems = computed(() => newsItems.length > 0)
 const quickInquirySubmitting = computed(() => quickInquiryStatus.phase === 'submitting')
@@ -171,12 +185,15 @@ async function submitQuickInquiry() {
   try {
     const response = await fetch('/api/contact-inquiries/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'same-origin',
       body: JSON.stringify({
         name: quickInquiry.name,
         phone: quickInquiry.phone,
-        company: '',
-        message: quickInquiry.message,
+        message: [
+          quickInquiry.company ? `公司：${quickInquiry.company}` : '',
+          quickInquiry.message,
+        ].filter(Boolean).join('\n'),
       }),
     })
 
@@ -197,20 +214,44 @@ async function submitQuickInquiry() {
     quickInquiryStatus.message = result?.message || '提交成功，我们会尽快联系您。'
     quickInquiry.name = ''
     quickInquiry.phone = ''
+    quickInquiry.company = ''
     quickInquiry.message = ''
   } catch {
     quickInquiryStatus.phase = 'error'
     quickInquiryStatus.message = '网络异常，请检查后重试。'
   }
 }
+
+onMounted(() => {
+  if (key === 'about' || key === 'products' || key === 'market' || key === 'honors' || key === 'contact') return
+  const scope = document.querySelector('.internal-page')
+  if (!scope) return
+  ctx = createGsapContext(scope, () => {
+    gsap.fromTo('.internal-image', { backgroundPositionY: '0%' }, {
+      backgroundPositionY: '15%',
+      ease: 'none',
+      scrollTrigger: { trigger: '.internal-hero', start: 'top top', end: 'bottom top', scrub: 0.6 },
+    })
+    scrollFadeInAll('.internal-body h2, .internal-hero-copy h1', scope, { fromY: 18, stagger: 0.1, start: 'top 90%' })
+  })
+})
+
+onBeforeUnmount(() => {
+  ctx?.revert()
+})
 </script>
 
 <template>
-  <div class="site-shell">
+  <div class="site-shell" :class="{ 'site-shell--honors': key === 'honors', 'site-shell--page-hero': true }">
     <SiteHeader :active-path="currentPath" @open-inquiry="inquiryOpen = true" />
 
-    <main class="internal-page">
-      <div class="internal-hero section-pad">
+    <main class="internal-page" :class="{ 'internal-page--products': key === 'products', 'internal-page--market': key === 'market', 'internal-page--news': key === 'news', 'internal-page--honors': key === 'honors' }">
+      <PageHero v-bind="navigationHero[key]" />
+      <AboutPage v-if="key === 'about'" />
+      <HonorsPage v-else-if="key === 'honors'" @open-inquiry="inquiryOpen = true" />
+
+      <template v-else>
+        <div v-if="key !== 'products' && key !== 'market' && key !== 'contact' && key !== 'news'" class="internal-hero section-pad">
         <div class="internal-hero-copy">
           <nav class="internal-breadcrumb" aria-label="Breadcrumb">
             <a href="/">首页</a>
@@ -243,7 +284,12 @@ async function submitQuickInquiry() {
         </div>
       </div>
 
-      <div v-if="key !== 'products'" class="internal-body section-pad">
+      <div
+        v-if="key !== 'products' && key !== 'market'"
+        :id="key === 'news' ? 'news-center' : undefined"
+        :class="{ 'contact-page-body': key === 'contact' }"
+        class="internal-body section-pad"
+      >
         <template v-if="key === 'about'">
           <div class="section-label"><span>OVERVIEW</span><b>企业介绍与制造表达</b></div>
           <div class="internal-cards">
@@ -321,24 +367,34 @@ async function submitQuickInquiry() {
         </template>
 
         <template v-else-if="key === 'news'">
-          <div class="section-label"><span>NEWS BOARD</span><b>资讯组织方式</b></div>
-          <div class="internal-tag-row">
-            <span v-for="category in page.categories" :key="category">{{ category }}</span>
+          <div class="news-archive-tabs" role="tablist" aria-label="新闻分类">
+            <button class="is-active" type="button" role="tab" aria-selected="true">
+              <span aria-hidden="true">▤</span> 公司新闻
+            </button>
+            <button type="button" role="tab" aria-selected="false">
+              <span aria-hidden="true">◌</span> 展会活动
+            </button>
           </div>
 
-          <div class="news-layout">
+          <div class="news-archive-list">
             <article
               v-for="item in newsItems"
               :key="`${item.date}-${item.title}`"
-              class="news-card"
+              class="news-archive-card"
             >
-              <p class="news-card-meta">{{ item.tag }} · {{ item.date }}</p>
-              <h2>{{ item.title }}</h2>
-              <p>{{ item.summary }}</p>
-              <a href="/contact/">查看详情入口 ↗</a>
+              <div class="news-archive-copy">
+                <time :datetime="item.date">{{ item.date.replaceAll('-', '.') }}</time>
+                <p class="news-archive-tag">{{ item.tag }}</p>
+                <h2>{{ item.title }}</h2>
+                <p>{{ item.summary }}</p>
+                <a href="/contact/">查看详情入口 <span aria-hidden="true">↗</span></a>
+              </div>
+              <div class="news-archive-media">
+                <img :src="item.image || '/cable-assets/power-grid.jpg'" :alt="item.title" loading="lazy" />
+              </div>
             </article>
 
-            <div v-if="!hasNewsItems" class="news-empty-state">
+            <div v-if="!hasNewsItems" class="news-empty-state news-archive-empty">
               <p class="kicker">EMPTY STATE</p>
               <h2>暂无更多已确认资讯</h2>
               <p>
@@ -348,139 +404,112 @@ async function submitQuickInquiry() {
           </div>
         </template>
 
-        <template v-else-if="key === 'honors'">
-          <div class="section-label"><span>PREVIEW GRID</span><b>荣誉与能力预览</b></div>
-          <div class="honor-preview-grid">
-            <article
-              v-for="item in page.previews"
-              :key="item.title"
-              class="honor-preview-card"
-            >
-              <img :src="item.image" alt="" />
-              <div>
-                <small>PREVIEW ONLY</small>
-                <h2>{{ item.title }}</h2>
-                <p>
-                  使用图片网格承接能力预览，不将未确认内容展示为正式资质文件。
-                </p>
-              </div>
-            </article>
-          </div>
-
-          <div class="detail-panel">
-            <div>
-              <p class="kicker">CAPABILITY NOTES</p>
-              <h2>正式口径只保留已经确定的能力说明。</h2>
-              <p>
-                这一区域延续已有数据中的能力表述，避免把“预览”误写成“证书结论”。
-              </p>
-            </div>
-            <ol>
-              <li v-for="(item, index) in honorItems" :key="item.title">
-                <span>0{{ index + 1 }}</span>{{ item.title }}：{{ item.description }}
-              </li>
-            </ol>
-          </div>
-        </template>
-
         <template v-else-if="key === 'contact'">
-          <div class="section-label">
-            <span>CONTACT PORTAL</span><b>联系方式、表单与地图品牌卡</b>
-          </div>
+          <section id="contact" class="contact-screen contact-overview-screen" aria-labelledby="contact-title">
+            <div class="contact-page-heading">
+              <div>
+                <p class="kicker">CONTACT US</p>
+                <h1 id="contact-title">联系我们</h1>
+              </div>
+            </div>
 
-          <div class="contact-three-column">
-            <section class="contact-methods-card">
-              <p class="kicker">DIRECT CONTACT</p>
-              <h2>先找到合适的联系方式。</h2>
-              <div class="contact-method-list">
+            <div class="contact-overview-content">
+              <div class="contact-methods-grid">
                 <a
                   v-for="item in page.methods"
                   :key="item.label"
                   :href="item.href"
-                  class="contact-method-item"
+                  class="contact-method-card"
                 >
-                  <small>{{ item.label }}</small>
-                  <strong>{{ item.value }}</strong>
+                  <span class="contact-card-icon" aria-hidden="true">{{ item.icon }}</span>
+                  <small>{{ item.englishLabel }}</small>
+                  <h2>{{ item.label }}</h2>
+                  <div class="contact-card-values">
+                    <strong v-for="value in (item.values || [item.value])" :key="value">{{ value }}</strong>
+                  </div>
                 </a>
               </div>
-            </section>
 
-            <section class="contact-form-card">
-              <p class="kicker">ONLINE FORM</p>
-              <h2>直接在线提交需求。</h2>
-              <form class="contact-inline-form" @submit.prevent="submitQuickInquiry">
-                <label>
-                  <span>姓名</span>
-                  <input v-model="quickInquiry.name" type="text" placeholder="请输入姓名" />
-                </label>
-                <label>
-                  <span>联系电话</span>
-                  <input
-                    v-model="quickInquiry.phone"
-                    type="text"
-                    placeholder="请输入联系电话"
-                  />
-                </label>
-                <label>
-                  <span>需求描述</span>
-                  <textarea
-                    v-model="quickInquiry.message"
-                    rows="5"
-                    placeholder="请描述应用场景、产品方向或交付需求"
-                  ></textarea>
-                </label>
-                <p
-                  v-if="quickInquiryStatus.message"
-                  class="contact-form-status"
-                  :class="`is-${quickInquiryStatus.phase}`"
-                >
-                  {{ quickInquiryStatus.message }}
-                </p>
-                <button class="button-fill" type="submit" :disabled="quickInquirySubmitting">
-                  {{ quickInquirySubmitting ? '提交中…' : '提交在线表单' }}
-                  <span>↗</span>
-                </button>
-              </form>
-            </section>
+              <section id="location" class="contact-map-section" aria-label="武汉市东西湖区将军四路22号">
+                <div class="contact-embedded-map">
+                  <iframe
+                    title="武汉市黄鹤电线电缆一厂有限公司位置地图"
+                    :src="page.mapEmbedUrl"
+                    loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade"
+                  ></iframe>
+                </div>
+                <div class="contact-map-footer">
+                  <span>HUANGHE CABLE · WUHAN HQ</span>
+                </div>
+              </section>
+            </div>
+          </section>
 
-            <section class="contact-brand-panel">
-              <p class="kicker">MAP & BRAND</p>
-              <h2>地图方位与品牌卡片一起展示。</h2>
-              <div class="contact-map-card">
-                <span class="map-label">WUHAN / HQ</span>
-                <i class="map-pin"></i>
-                <div class="map-route route-a"></div>
-                <div class="map-route route-b"></div>
-                <div class="map-coordinates">30°39' N<br />114°15' E</div>
-              </div>
-              <div class="contact-brand-image">
-                <img src="/cable-assets/workshop-floor.jpg" alt="" />
-                <div>
-                  <small>BRAND CARD</small>
-                  <strong>{{ companyProfile.name }}</strong>
-                  <p>需要更完整的项目沟通时，也可以继续使用统一的咨询抽屉。</p>
+          <section id="message" class="contact-screen contact-message-section" aria-labelledby="contact-message-title">
+            <div class="contact-message-layout">
+              <div class="contact-message-intro">
+                <div class="contact-message-heading">
+                  <p class="kicker">ONLINE MESSAGE</p>
+                  <h2 id="contact-message-title">在线留言</h2>
+                  <p>留下项目需求，我们会尽快与您联系。</p>
                 </div>
               </div>
-              <button class="button-ghost" type="button" @click="inquiryOpen = true">
-                打开咨询抽屉
+
+              <form class="contact-message-form" @submit.prevent="submitQuickInquiry">
+              <label>
+                <span>姓名 <b>*</b></span>
+                <input v-model="quickInquiry.name" type="text" placeholder="请输入您的姓名" required />
+              </label>
+              <label>
+                <span>电话 <b>*</b></span>
+                <input v-model="quickInquiry.phone" type="tel" placeholder="请输入您的电话" required />
+              </label>
+              <label class="contact-message-form-wide">
+                <span>公司</span>
+                <input v-model="quickInquiry.company" type="text" placeholder="请输入您的公司" />
+              </label>
+              <label class="contact-message-form-wide">
+                <span>需求 <b>*</b></span>
+                <textarea v-model="quickInquiry.message" rows="5" placeholder="请简要输入您的需求或留言" required></textarea>
+              </label>
+
+              <p
+                v-if="quickInquiryStatus.message"
+                class="contact-form-status contact-message-status"
+                :class="`is-${quickInquiryStatus.phase}`"
+              >
+                {{ quickInquiryStatus.message }}
+              </p>
+              <button class="contact-message-submit" type="submit" :disabled="quickInquirySubmitting">
+                {{ quickInquirySubmitting ? '提交中…' : '提交留言' }}
                 <span>↗</span>
               </button>
-            </section>
-          </div>
+              </form>
+            </div>
+          </section>
         </template>
       </div>
+
+      <template v-if="key === 'market'">
+          <MarketNetwork variant="market-page" @open-inquiry="inquiryOpen = true" />
+          <MarketPartners />
+        <MarketProjects />
+      </template>
+
+      <ProductsHero
+        v-if="key === 'products'"
+        :active-scenario="activeProductScenario"
+        @select-scenario="activeProductScenario = $event"
+      />
 
       <ProductSystem
         v-if="key === 'products'"
         :selected-scenario="activeProductScenario"
+        @select-scenario="activeProductScenario = $event"
         @open-inquiry="inquiryOpen = true"
       />
-
-      <ApplicationScenarios
-        v-if="key === 'products'"
-        context="products"
-        @select-scenario="activeProductScenario = $event"
-      />
+      </template>
     </main>
 
     <SiteFooter @open-inquiry="inquiryOpen = true" />

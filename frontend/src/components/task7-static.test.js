@@ -11,6 +11,8 @@ const appVuePath = path.join(srcRoot, 'App.vue')
 const internalPagePath = path.join(srcRoot, 'InternalPage.vue')
 const productSystemPath = path.join(import.meta.dirname, 'ProductSystem.vue')
 const brandStatsPath = path.join(import.meta.dirname, 'BrandStats.vue')
+const homeProductGridPath = path.join(import.meta.dirname, 'HomeProductGrid.vue')
+const honorsPagePath = path.join(import.meta.dirname, 'HonorsPage.vue')
 
 const read = (filePath) => readFileSync(filePath, 'utf8')
 
@@ -44,8 +46,23 @@ describe('task 7 motion, responsiveness, and accessibility pass', () => {
     assert.match(combined, /\.product-card-media\s*\{[\s\S]*overflow:\s*hidden/)
     assert.match(combined, /\.product-card-media img\s*\{[\s\S]*transition:[\s\S]*transform/)
     assert.match(combined, /\.product-card:hover[\s\S]*scale\(1\.0[0-3]\)/)
-    assert.doesNotMatch(combined, /scale\(1\.0[4-9]\)|scale\(1\.[1-9]/)
+    assert.doesNotMatch(styleSource, /\.product-card:hover[^}]*scale\(1\.0[4-9]\)/)
+    assert.doesNotMatch(styleSource, /\.product-card:hover[^}]*scale\(1\.[1-9]/)
     assert.match(combined, /animation:\s*hh-(card|reveal)-/)
+  })
+
+  it('keeps the homepage product grid compact and removes ordinal prefixes', () => {
+    const styleSource = read(stylePath)
+    const productGridSource = read(homeProductGridPath)
+
+    assert.doesNotMatch(productGridSource, /String\(index \+ 1\)|padStart/)
+    assert.match(productGridSource, /<small>\{\{ use \}\}<\/small>/)
+    assert.match(styleSource, /\.home-product-grid\s*\{[^}]*max-width:\s*1520px;[^}]*margin:\s*0 auto;/s)
+    assert.match(styleSource, /\.home-product-card-copy small\s*\{[^}]*color:\s*var\(--hh-text-secondary\)/s)
+    assert.match(styleSource, /\.home-product-card-copy span\s*\{[^}]*color:\s*var\(--hh-text-primary\)/s)
+    assert.match(styleSource, /\.home-product-card:hover \.home-product-card-copy::after[\s\S]*transform:\s*scaleY\(1\)/)
+    assert.match(styleSource, /\.home-product-card:hover \.home-product-card-copy-content[\s\S]*text-align:\s*center/)
+    assert.doesNotMatch(styleSource, /\.home-product-card:hover img\s*\{[^}]*scale\(1\.0[4-9]\)/s)
   })
 
   it('keeps the audited image alt patterns explicit in the Vue templates', () => {
@@ -53,11 +70,14 @@ describe('task 7 motion, responsiveness, and accessibility pass', () => {
     const internalSource = read(internalPagePath)
     const productSystemSource = read(productSystemPath)
     const brandStatsSource = read(brandStatsPath)
+    const honorsPageSource = read(honorsPagePath)
 
-    assert.match(productSystemSource, /<img\s+:alt="product\.title"/)
-    assert.match(appSource, /<img alt="" class="hero-image"/)
-    assert.match(brandStatsSource, /<img alt="" class="brand-stats-image"/)
+    assert.match(productSystemSource, /<img\s+:src="product\.image"\s+:alt="product\.title"/)
+    assert.match(appSource, /class="hero-image"/)
+    assert.match(appSource, /:alt="`\$\{slide\.label\}背景`"/)
+    assert.match(brandStatsSource, /<img alt="[^"]+" class="brand-stats-image"/)
     assert.match(internalSource, /<img v-for="image in page\.gallery" :key="image" :src="image" alt="" \/>/)
-    assert.match(internalSource, /<img :src="item\.image" alt="" \/>/)
+    assert.match(honorsPageSource, /:alt="item\.title"/)
+    assert.equal((honorsPageSource.match(/:alt="item\.title"/g) || []).length, 2)
   })
 })

@@ -1,0 +1,124 @@
+<script setup>
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { createGsapContext, gsap, scrollFadeInAll } from '../animations/gsap.js'
+import CompanyTimeline from './CompanyTimeline.vue'
+import OrganizationChart from './OrganizationChart.vue'
+import ProductionCapacity from './ProductionCapacity.vue'
+import ProductionEquipment from './ProductionEquipment.vue'
+import testingEquipmentData from '../data/testingEquipmentData.js'
+
+const rootEl = ref(null)
+let ctx = null
+
+const profileParagraphs = [
+  '武汉市黄鹤电线电缆一厂有限公司（简称“黄鹤线缆”）地处九省通衢湖北省武汉市，始创于1999年，专业从事电线电缆的研发、生产与销售。公司占地面积3.3万平方米，拥有员工120余人，注册资金2亿元，总资产3亿元，年产销规模可达10亿元，制造车间、生产线设备、检验测试设备均达国内先进水平。',
+  '公司产品销售网络遍布全国，并先后出口马来西亚、新加坡、越南等国家，能够生产35kV及以下交联聚乙烯绝缘电力电缆，低烟无卤、低烟低卤、阻燃、耐火系列的电力电缆、控制电缆及消防应急照明用电缆，高低压架空绝缘导线系列、裸导线、布电线、预制分支线电缆、矿物绝缘电缆、光伏电缆等多种产品。',
+  '公司不断加强新产品研发和技术支持能力，持续推进产品创新升级，并积极引入新技术和新产品。近两年连续引进高效、节能、环保的自动化线缆装备，为进一步满足客户需求和拓展新市场提供了可靠保障。',
+  '“黄鹤人”牌先后荣获国家免检、湖北名牌产品、湖北省著名商标、武汉名牌产品、武汉制造业百强等多项荣誉，并参与城农网改造、水利电力、高速公路、机场、铁路、冶金、石化、轻轨、地铁、隧道、房地产及大专院校等重点工程项目建设。',
+]
+
+const qualitySteps = [
+  '原材料确认',
+  '生产过程检查',
+  '成品质量检验',
+  '交付信息确认',
+]
+
+onMounted(async () => {
+  ctx = createGsapContext(rootEl.value, () => {
+    scrollFadeInAll(
+      '.about-editorial-section [data-about-reveal]',
+      rootEl.value,
+      { fromY: 16, stagger: 0.08, start: 'top 88%' },
+    )
+  })
+
+  if (window.location.hash) {
+    await nextTick()
+    await Promise.allSettled([
+      document.fonts?.ready,
+    ])
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+      const targetSection = document.querySelector(window.location.hash)
+      if (targetSection) {
+        gsap.set(targetSection.querySelectorAll('[data-about-reveal]'), { opacity: 1, y: 0 })
+        targetSection.scrollIntoView({ block: 'start' })
+      }
+    })
+    })
+  }
+})
+
+onBeforeUnmount(() => {
+  ctx?.revert()
+})
+</script>
+
+<template>
+  <div ref="rootEl" class="about-editorial">
+    <section id="intro" class="about-editorial-section about-editorial-intro section-pad">
+      <div class="about-editorial-intro-layout">
+        <div class="about-editorial-intro-copy">
+          <div class="about-editorial-section-label" data-about-reveal>
+            <span>COMPANY PROFILE</span>
+            <b>企业简介</b>
+          </div>
+          <div class="about-editorial-intro-body" data-about-reveal>
+            <p v-for="paragraph in profileParagraphs" :key="paragraph">{{ paragraph }}</p>
+          </div>
+        </div>
+
+        <figure class="about-editorial-intro-video" data-about-reveal>
+          <img src="/cable-assets/factory.jpg" alt="黄鹤电缆武汉东西湖生产基地">
+          <div class="about-editorial-intro-video-overlay">
+            <span>HUANGHE CABLE</span>
+            <strong>武汉东西湖生产基地</strong>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="history" class="about-editorial-section about-editorial-history section-pad">
+      <CompanyTimeline />
+    </section>
+
+    <section id="organization" class="about-editorial-section about-editorial-organization section-pad">
+      <OrganizationChart />
+    </section>
+
+    <section id="capacity" class="about-editorial-section about-editorial-capacity section-pad">
+      <ProductionCapacity />
+    </section>
+
+    <section id="equipment" class="about-editorial-section about-editorial-equipment section-pad">
+      <ProductionEquipment />
+    </section>
+
+    <section id="testing" class="about-editorial-section about-editorial-testing about-editorial-equipment section-pad">
+      <ProductionEquipment
+        :items="testingEquipmentData"
+        eyebrow="QUALITY TESTING"
+        title="检测设备"
+        description="从局放、耐压到材料性能测试，检测设备为每一段电缆建立可追溯的质量依据。"
+      />
+      <div class="about-editorial-testing-media" data-about-reveal style="display: none;">
+        <img src="/cable-assets/cable-hero-refined.png" alt="电缆产品质量与应用展示" loading="lazy">
+      </div>
+      <div class="about-editorial-testing-copy" style="display: none;">
+        <div class="about-editorial-section-label" data-about-reveal>
+          <span>QUALITY TESTING</span>
+          <b>检测设备</b>
+        </div>
+        <h2 data-about-reveal>质量管理贯穿制造过程</h2>
+        <ol>
+          <li v-for="(item, index) in qualitySteps" :key="item" data-about-reveal>
+            <span>0{{ index + 1 }}</span>
+            <strong>{{ item }}</strong>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+  </div>
+</template>

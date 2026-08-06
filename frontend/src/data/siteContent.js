@@ -82,6 +82,15 @@ export const productCatalog = [
     scenarioKeys: ['building-distribution'],
     featureList: ['适用于高层建筑竖向配电系统', '减少现场分支制作工作量', '提升安装效率与交付一致性'],
   },
+  {
+    key: 'photovoltaic-cable',
+    title: '光伏电缆',
+    voltage: '光伏系统专用',
+    image: cableAssetPath('products/photovoltaic.jpg'),
+    tags: ['新能源应用', '直流侧连接', '耐候运行'],
+    scenarioKeys: ['new-energy-application'],
+    featureList: ['适用于光伏组件与逆变器之间的直流连接', '兼顾户外耐候、耐紫外与长期运行稳定性'],
+  },
 ]
 
 export const applicationScenarios = [
@@ -92,7 +101,7 @@ export const applicationScenarios = [
     description: '面向输电线路、变配电工程与区域电网建设，强调主干供电的稳定连接。',
     icon: '⚡',
     accentLabel: '主干供电',
-    image: cableAssetPath('power-grid.jpg'),
+    image: cableAssetPath('application-scenarios/输配电工程.png'),
     relatedProductKeys: ['10kv-power-cable', '35kv-power-cable', 'low-voltage-power-cable'],
   },
   {
@@ -102,7 +111,7 @@ export const applicationScenarios = [
     description: '覆盖建筑内部配电、末端布线与竖向供电，兼顾安全、效率与可维护性。',
     icon: '🏢',
     accentLabel: '楼宇系统',
-    image: cableAssetPath('workshop-floor.jpg'),
+    image: cableAssetPath('application-scenarios/建筑配电.png'),
     relatedProductKeys: ['low-voltage-power-cable', 'building-wire', 'branch-cable'],
   },
   {
@@ -112,7 +121,7 @@ export const applicationScenarios = [
     description: '服务自动化设备、控制柜与产线系统，确保信号与动力传输连续可靠。',
     icon: '🛠',
     accentLabel: '自动化场景',
-    image: cableAssetPath('workshop-floor.jpg'),
+    image: cableAssetPath('application-scenarios/工业控制.png'),
     relatedProductKeys: ['low-voltage-power-cable', 'control-cable'],
   },
   {
@@ -122,7 +131,7 @@ export const applicationScenarios = [
     description: '面向架空线路与远距离输送场景，兼顾机械强度、耐候性与持续运行能力。',
     icon: '🗼',
     accentLabel: '户外线路',
-    image: cableAssetPath('hero-cable.jpg'),
+    image: cableAssetPath('application-scenarios/架空输电.png'),
     relatedProductKeys: ['overhead-insulated-conductor', 'aluminum-stranded-conductor'],
   },
   {
@@ -132,8 +141,18 @@ export const applicationScenarios = [
     description: '满足耐火、应急供电与特种工况下的稳定运行要求，突出关键回路安全保障。',
     icon: '🛡',
     accentLabel: '关键回路',
-    image: cableAssetPath('power-grid.jpg'),
+    image: cableAssetPath('application-scenarios/消防与特种用电.png'),
     relatedProductKeys: ['mineral-insulated-cable', 'building-wire'],
+  },
+  {
+    key: 'new-energy-application',
+    title: '新能源应用',
+    englishTitle: 'New Energy Application',
+    description: '面向光伏发电与新能源系统连接，兼顾户外耐候、直流传输与长期运行稳定性。',
+    icon: '☀',
+    accentLabel: '新能源系统',
+    image: cableAssetPath('application-scenarios/新能源应用.png'),
+    relatedProductKeys: ['photovoltaic-cable'],
   },
 ]
 

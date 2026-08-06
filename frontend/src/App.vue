@@ -1,138 +1,292 @@
 <script setup>
-import { computed, ref } from 'vue'
-import InternalPage from './InternalPage.vue'
-import ApplicationScenarios from './components/ApplicationScenarios.vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import BrandStats from './components/BrandStats.vue'
+import MarketNetwork from './components/MarketNetwork.vue'
 import InquiryDrawer from './components/InquiryDrawer.vue'
+import NewsHighlights from './components/NewsHighlights.vue'
+import ProductsHero from './components/ProductsHero.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import SiteHeader from './components/SiteHeader.vue'
-import { applicationScenarios, companyProfile, productCatalog, rootNavigation } from './data/siteContent.js'
+import InternalPage from './InternalPage.vue'
+import { createGsapContext, gsap, prefersReducedMotion, scrollFadeInAll } from './animations/gsap.js'
+import { positionAnchorTarget } from './utils/navigation-anchor.js'
 
-const inquiryOpen = ref(false)
 const isHome = window.location.pathname === '/'
+const inquiryOpen = ref(false)
+const currentSlide = ref(0)
+const progressVersion = ref(0)
+const reducedMotion = prefersReducedMotion()
+const slideDuration = 8000
+let heroCtx = null
+let timer = null
+let wheelTimer = null
+let wheelLocked = false
+let heroTimeline = null
+let branchWheelTimer = null
+let branchWheelLocked = false
 
-const heroHighlights = computed(() => companyProfile.highlights.slice(0, 3))
+const heroSlides = [
+  {
+    key: 'company',
+    image: '/cable-assets/workshop-floor.jpg',
+    label: '企业概览',
+    eyebrow: 'HUANGHE CABLE',
+    navigationText: '认识黄鹤电缆',
+    title: '专业制造 可靠连接',
+    description: '专注电线电缆制造 为输配电 建筑配电 工业控制与特种用电场景提供稳定产品。',
+    actionText: '了解黄鹤',
+    href: '/about/',
+  },
+  {
+    key: 'products',
+    image: '/cable-assets/hero-cable.jpg',
+    label: '产品中心',
+    eyebrow: 'PRODUCT SYSTEM',
+    navigationText: '完整产品体系',
+    title: '从工程需求到适配产品',
+    description: '覆盖35kV及以下电力电缆 架空导线 控制电缆 光伏电缆等产品体系。',
+    actionText: '浏览产品',
+    href: '/products/',
+  },
+  {
+    key: 'market',
+    image: '/cable-assets/power-grid.jpg',
+    label: '市场与服务',
+    eyebrow: 'MARKET & SERVICE',
+    navigationText: '工程支持入口',
+    title: '立足湖北 服务全国',
+    description: '以武汉为服务中心 为国内外项目提供清晰稳定的业务与技术支持。',
+    actionText: '查看服务网络',
+    href: '/market/',
+  },
+  {
+    key: 'news',
+    image: '/cable-assets/workshop-floor.jpg',
+    label: '新闻资讯',
+    eyebrow: 'NEWS & EVENTS',
+    navigationText: '企业动态与行业信息',
+    title: '记录制造 也关注行业',
+    description: '了解企业动态 产品进展与电线电缆行业资讯。',
+    actionText: '查看新闻',
+    href: '/news/',
+  },
+]
 
-const brandStats = computed(() => [
-  {
-    value: productCatalog.length,
-    suffix: '类',
-    label: '产品目录',
-    description: '来自当前前端目录中可直接浏览的产品条目。',
-    duration: 900,
-  },
-  {
-    value: applicationScenarios.length,
-    suffix: '类',
-    label: '应用场景',
-    description: '覆盖输配电、建筑、工控、架空与消防等场景。',
-    duration: 1060,
-  },
-  {
-    value: rootNavigation.length,
-    suffix: '项',
-    label: '独立栏目',
-    description: '首页与六个独立栏目共用统一信息架构。',
-    duration: 1220,
-  },
-  {
-    value: heroHighlights.value.length,
-    suffix: '项',
-    label: '服务重点',
-    description: '基于现有企业信息中已经明确写出的服务重点。',
-    duration: 1380,
-  },
-])
-
-function scrollTo(id) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+const activeSlide = () => heroSlides[currentSlide.value]
+const heroAssetOverrides = {
+  company: '/cable-assets/hero-grid.jpg',
+  products: '/cable-assets/hero-product-blue.png',
+  market: '/cable-assets/hero-network.png',
+  news: '/cable-assets/hero-cable-connect.png',
 }
+
+function stopAutoSlide() {
+  if (timer) clearTimeout(timer)
+  timer = null
+}
+
+function scheduleAutoSlide() {
+  stopAutoSlide()
+  if (reducedMotion) return
+  timer = window.setTimeout(() => {
+    selectSlide((currentSlide.value + 1) % heroSlides.length)
+  }, slideDuration)
+}
+
+function resetAutoSlide() {
+  progressVersion.value += 1
+  scheduleAutoSlide()
+}
+
+function animateHero(index) {
+  if (reducedMotion || !heroCtx) return
+  const root = document.querySelector('.hero-stage')
+  const copy = document.querySelector('.hero-copy')
+  if (!root || !copy) return
+  heroTimeline?.kill()
+  heroTimeline = gsap.timeline({ defaults: { ease: 'power3.out' } })
+  heroTimeline
+    .fromTo(copy.children, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.045 }, 0.06)
+    .fromTo(root.querySelectorAll('.hero-entry'), { borderColor: 'transparent' }, { borderColor: 'var(--hh-border-strong)', duration: 0.35, stagger: 0.03 }, 0)
+  void index
+}
+
+function selectSlide(index) {
+  if (index !== currentSlide.value) {
+    currentSlide.value = index
+    nextTick(() => animateHero(index))
+  }
+  resetAutoSlide()
+}
+
+function handleHomeWheel(event) {
+  if (!isHome || Math.abs(event.deltaY) < 8) return
+  event.preventDefault()
+  if (wheelLocked) return
+  wheelLocked = true
+  const viewport = window.innerHeight
+  const currentPage = Math.round(window.scrollY / viewport)
+  const direction = event.deltaY > 0 ? 1 : -1
+  const targetPage = Math.min(5, Math.max(0, currentPage + direction))
+  window.scrollTo({ top: targetPage * viewport, behavior: 'smooth' })
+  wheelTimer = window.setTimeout(() => {
+    wheelLocked = false
+  }, 650)
+}
+
+function getBranchSlides() {
+  return [...document.querySelectorAll(
+    '.internal-page > .page-hero-screen, .internal-page > .internal-hero, .internal-page > .internal-body:not(.contact-page-body), .internal-page > .contact-page-body > .contact-screen, .internal-page > .products-hero, .internal-page > .product-system, .internal-page > .application-scenarios, .internal-page > .market-network, .internal-page > .market-partners, .internal-page > .market-projects, .internal-page > .market-project-archive, .honors-page > .honors-screen, .about-editorial > .about-editorial-section, .site-footer',
+  )]
+}
+
+function handleBranchWheel(event) {
+  if (isHome || Math.abs(event.deltaY) < 8) return
+
+  const slides = getBranchSlides()
+  if (slides.length < 2 || branchWheelLocked) {
+    if (slides.length >= 2) event.preventDefault()
+    return
+  }
+
+  const currentScroll = window.scrollY + window.innerHeight * 0.35
+  let currentIndex = 0
+  slides.forEach((slide, index) => {
+    const top = slide.getBoundingClientRect().top + window.scrollY
+    if (top <= currentScroll) currentIndex = index
+  })
+
+  // The footer is intentionally shorter than a viewport. At the document
+  // bottom its top may still be below the selection threshold, so treat it as
+  // the active screen to keep the upward transition from skipping screen 2.
+  const atDocumentBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 8
+  if (atDocumentBottom) currentIndex = slides.length - 1
+
+  const direction = event.deltaY > 0 ? 1 : -1
+  const targetIndex = Math.min(slides.length - 1, Math.max(0, currentIndex + direction))
+
+  if (targetIndex === currentIndex) return
+
+  event.preventDefault()
+  branchWheelLocked = true
+  if (targetIndex === 0) {
+    // The fixed header is already reserved in the document flow. Returning to
+    // screen 1 must therefore land at the real document top, not at the
+    // hero's visual start below the header.
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
+  } else {
+    slides[targetIndex]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  branchWheelTimer = window.setTimeout(() => {
+    branchWheelLocked = false
+  }, 800)
+}
+
+onMounted(async () => {
+  if (!isHome) {
+    if (window.location.pathname === '/products/' && !window.location.hash) {
+      history.scrollRestoration = 'manual'
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+    }
+    document.documentElement.classList.add('branch-scroll-lock')
+    window.addEventListener('wheel', handleBranchWheel, { passive: false })
+    if (window.location.hash) {
+      await nextTick()
+      await Promise.allSettled([document.fonts?.ready])
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => positionAnchorTarget(window.location.hash))
+      })
+    }
+    return
+  }
+  history.scrollRestoration = 'manual'
+  window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  document.documentElement.classList.add('home-scroll-lock')
+  document.querySelector('.home-main')?.style.setProperty('min-height', '500dvh')
+  window.addEventListener('wheel', handleHomeWheel, { passive: false })
+  const homeRoot = document.querySelector('.home-main')
+  heroCtx = createGsapContext(homeRoot, () => {
+    scrollFadeInAll('.brand-stats, .product-system, .news-highlights, .home-contact-cta', homeRoot, { fromY: 18, stagger: 0.1 })
+  })
+  scheduleAutoSlide()
+})
+
+onBeforeUnmount(() => {
+  heroTimeline?.kill()
+  heroCtx?.revert()
+  stopAutoSlide()
+  window.removeEventListener('wheel', handleHomeWheel)
+  if (wheelTimer) window.clearTimeout(wheelTimer)
+  window.removeEventListener('wheel', handleBranchWheel)
+  if (branchWheelTimer) window.clearTimeout(branchWheelTimer)
+  branchWheelLocked = false
+  document.documentElement.classList.remove('branch-scroll-lock')
+  document.documentElement.classList.remove('home-scroll-lock')
+  history.scrollRestoration = 'auto'
+})
 </script>
 
 <template>
   <InternalPage v-if="!isHome" />
-
   <div v-else class="site-shell">
     <SiteHeader active-path="/" @open-inquiry="inquiryOpen = true" />
-
     <main class="home-main">
-      <section class="hero section-pad">
+      <section class="hero-stage">
+        <div class="hero-media" aria-hidden="true">
+          <img
+            v-for="(slide, index) in heroSlides"
+            :key="slide.key"
+            class="hero-image"
+            :class="{ active: currentSlide === index }"
+            :src="heroAssetOverrides[slide.key] || slide.image"
+            :alt="`${slide.label}背景`"
+            decoding="async"
+            :fetchpriority="index === 0 ? 'high' : 'low'"
+          />
+          <div class="hero-wash"></div>
+        </div>
         <div class="hero-copy">
-          <p class="kicker">HUANGHE CABLE · HOME</p>
-          <p class="hero-company">{{ companyProfile.name }}</p>
-          <h1>
-            为稳定供电场景提供
-            <em>更清晰的连接方案</em>
-          </h1>
-          <p class="hero-intro">
-            {{ companyProfile.intro }}
-            页面表达聚焦产品、场景与服务能力本身，不再使用未经确认的面积、人数、金额或年份式数字陈述。
-          </p>
-
-          <div class="hero-highlights">
-            <span v-for="item in heroHighlights" :key="item">{{ item }}</span>
-          </div>
-
+          <p class="kicker">{{ activeSlide().eyebrow }}</p>
+          <h1>{{ activeSlide().title }}</h1>
+          <p class="hero-description">{{ activeSlide().description }}</p>
           <div class="hero-actions">
-            <a class="button-fill" href="/products/">
-              查看产品体系
-              <span>→</span>
+            <a class="button-fill" :href="activeSlide().href">
+              {{ activeSlide().actionText }}
+              <span aria-hidden="true">→</span>
             </a>
-            <button class="button-ghost" type="button" @click="scrollTo('brand-stats')">
-              浏览品牌数据
-              <span>→</span>
-            </button>
           </div>
         </div>
-
-        <div class="hero-visual" aria-hidden="true">
-          <div class="hero-visual-frame">
-            <img alt="" class="hero-image" src="/cable-assets/hero-cable.jpg" />
-            <div class="hero-grid"></div>
-            <div class="hero-orbit orbit-a"></div>
-            <div class="hero-orbit orbit-b"></div>
-            <div class="hero-power-card">
-              <span>LOCAL MATERIAL</span>
-              <strong>电缆连接主体</strong>
-              <small>采用工作区本地素材替换外链视觉。</small>
-            </div>
-          </div>
-          <div class="hero-side-panel">
-            <span>SCENE FOCUS</span>
-            <strong>产品选型 · 工程支持 · 询价沟通</strong>
-            <small>以浅蓝底与低对比工业线框强化信息层次，不遮挡主体图像。</small>
-          </div>
-        </div>
+        <nav class="hero-entries" aria-label="首页栏目入口">
+          <button
+            v-for="(slide, index) in heroSlides"
+            :key="slide.key"
+            class="hero-entry"
+            :class="{ active: currentSlide === index }"
+            type="button"
+            :aria-pressed="currentSlide === index"
+            @click.stop="selectSlide(index)"
+          >
+            <strong>{{ slide.label }}</strong>
+            <small>{{ slide.navigationText }}</small>
+            <i
+              :key="currentSlide === index ? progressVersion : `idle-${index}`"
+              aria-hidden="true"
+            ></i>
+          </button>
+        </nav>
       </section>
 
-      <BrandStats
-        id="brand-stats"
-        :image-src="'/cable-assets/workshop-floor.jpg'"
-        :stats="brandStats"
-      />
-
-      <ApplicationScenarios />
-
-      <section class="home-support section-pad">
-        <div class="home-support-copy">
-          <p class="kicker">APPLICATION VIEW</p>
-          <h2>把产品目录、应用场景与沟通入口放在同一条浏览路径里。</h2>
-          <p>
-            首页只承担识别品牌与进入业务信息的作用，更多产品、荣誉和资讯继续通过独立栏目浏览，避免单页堆叠过多未经验证的企业口径。
-          </p>
-        </div>
-        <div class="home-support-card">
-          <img alt="" src="/cable-assets/power-grid.jpg" />
-          <div>
-            <span>GO NEXT</span>
-            <a href="/market/">查看市场与服务 →</a>
-            <a href="/news/">查看资讯栏目 →</a>
-            <button type="button" @click="inquiryOpen = true">发起产品咨询 →</button>
-          </div>
-        </div>
-      </section>
+      <BrandStats image-src="/cable-assets/factory.jpg" :stats="[
+        { label: '应用场景', value: 5, suffix: '类', description: '覆盖输配电、建筑、工业控制等场景' },
+        { label: '产品目录', value: 9, suffix: '项', description: '统一维护的电线电缆产品入口' },
+        { label: '本地素材', value: 3, suffix: '组', description: '生产车间、电力网络与电缆视觉' },
+        { label: '咨询入口', value: 1, suffix: '处', description: '统一连接项目沟通与后台接口' },
+      ]" />
+      <ProductsHero home />
+      <MarketNetwork @open-inquiry="inquiryOpen = true" />
+      <NewsHighlights />
     </main>
-
     <SiteFooter @open-inquiry="inquiryOpen = true" />
     <InquiryDrawer v-model:show="inquiryOpen" />
   </div>

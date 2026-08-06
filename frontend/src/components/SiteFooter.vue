@@ -1,50 +1,47 @@
 <script setup>
-import { companyProfile, rootNavigation } from '../data/siteContent.js'
+import { companyProfile } from '../data/siteContent.js'
+import { footerNavigationGroups as footerGroups } from '../data/sectionNavigation.js'
+import { positionAnchorTarget, resolveSamePageAnchor } from '../utils/navigation-anchor.js'
+import BrandMark from './BrandMark.vue'
 
 defineEmits(['open-inquiry'])
+
+function handleFooterLink(event, href) {
+  const hash = resolveSamePageAnchor(href, window.location.href)
+  if (!hash) return
+
+  if (!document.querySelector(hash)) return
+
+  event.preventDefault()
+  const url = new URL(href, window.location.href)
+  window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  window.dispatchEvent(new Event('hashchange'))
+  positionAnchorTarget(hash, { behavior: 'smooth' })
+}
 </script>
 
 <template>
-  <footer
-    class="site-footer section-pad hh-shell-footer"
-    style="background: var(--hh-shell-footer-bg); color: var(--hh-shell-footer-text);"
-  >
+  <footer class="site-footer section-pad hh-shell-footer">
     <div class="footer-main">
-      <div>
+      <div class="footer-brand">
         <a class="logo" href="/">
-          <span class="logo-symbol">黄</span>
-          <span>
-            <b>黄鹤电线电缆</b>
-            <small>HUANGHE CABLE · EST. 2002</small>
-          </span>
+          <BrandMark class="footer-brand-mark" />
         </a>
         <p>{{ companyProfile.intro }}</p>
+        <div class="footer-contact"><small>CONTACT</small><strong>{{ companyProfile.hotline }}</strong><span>{{ companyProfile.address }}</span></div>
       </div>
-
-      <div class="footer-contact">
-        <small>咨询热线</small>
-        <strong>{{ companyProfile.hotline }}</strong>
-        <span>{{ companyProfile.address }}</span>
-      </div>
-
       <div class="footer-links">
-        <small>快速链接</small>
-        <div>
-          <a v-for="item in rootNavigation" :key="item.key" :href="item.href">
-            {{ item.label }}
-          </a>
+        <div v-for="group in footerGroups" :key="group.title" class="footer-link-group">
+          <strong>{{ group.title }}</strong>
+          <a
+            v-for="item in group.items"
+            :key="item.label"
+            :href="item.href"
+            @click="handleFooterLink($event, item.href)"
+          >{{ item.label }}</a>
         </div>
       </div>
-
-      <button class="button-fill" type="button" @click="$emit('open-inquiry')">
-        产品咨询
-        <span>↗</span>
-      </button>
     </div>
-
-    <div class="footer-bottom">
-      <span>© 2026 {{ companyProfile.name }}</span>
-      <span>鄂ICP备19008246号-1</span>
-    </div>
+    <div class="footer-bottom"><span>© 2026 {{ companyProfile.name }} All Rights Reserved</span><span>隐私政策 · 网站地图</span></div>
   </footer>
 </template>

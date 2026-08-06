@@ -2,10 +2,10 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { applicationScenarios, companyProfile, honorItems, newsItems, productCatalog, rootNavigation } from './siteContent.js'
 
-const productKeys = ['10kv-power-cable', '35kv-power-cable', 'low-voltage-power-cable', 'control-cable', 'overhead-insulated-conductor', 'aluminum-stranded-conductor', 'mineral-insulated-cable', 'building-wire', 'branch-cable']
-const productTitles = ['10KV电力电缆', '35KV电力电缆', '低压电力电缆', '控制电缆', '架空绝缘导线', '钢芯铝绞线', '矿物绝缘电缆', '布电线', '预分支电缆']
-const scenarioKeys = ['power-transmission-projects', 'building-distribution', 'industrial-control', 'overhead-transmission', 'fire-special-use']
-const scenarioTitles = ['输配电工程', '建筑配电', '工业控制', '架空输电', '消防与特种用电']
+const productKeys = ['10kv-power-cable', '35kv-power-cable', 'low-voltage-power-cable', 'control-cable', 'overhead-insulated-conductor', 'aluminum-stranded-conductor', 'mineral-insulated-cable', 'building-wire', 'branch-cable', 'photovoltaic-cable']
+const productTitles = ['10KV电力电缆', '35KV电力电缆', '低压电力电缆', '控制电缆', '架空绝缘导线', '钢芯铝绞线', '矿物绝缘电缆', '布电线', '预分支电缆', '光伏电缆']
+const scenarioKeys = ['power-transmission-projects', 'building-distribution', 'industrial-control', 'overhead-transmission', 'fire-special-use', 'new-energy-application']
+const scenarioTitles = ['输配电工程', '建筑配电', '工业控制', '架空输电', '消防与特种用电', '新能源应用']
 const rootPaths = [{ href: '/', key: 'home' }, { href: '/about/', key: 'about' }, { href: '/products/', key: 'products' }, { href: '/market/', key: 'market' }, { href: '/news/', key: 'news' }, { href: '/honors/', key: 'honors' }, { href: '/contact/', key: 'contact' }]
 
 describe('site content data', () => {
@@ -18,7 +18,7 @@ describe('site content data', () => {
     }
   })
 
-  it('defines exactly five scenarios with valid product references', () => {
+  it('defines exactly six scenarios with valid product references', () => {
     assert.deepEqual(applicationScenarios.map(({ key }) => key), scenarioKeys)
     assert.deepEqual(applicationScenarios.map(({ title }) => title), scenarioTitles)
     for (const scenario of applicationScenarios) {

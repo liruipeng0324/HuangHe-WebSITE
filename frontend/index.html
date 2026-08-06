@@ -2,6 +2,18 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        var tx = sessionStorage.getItem('tx')
+        if (tx !== '1') return
+        var o = document.createElement('div')
+        o.id = 'tx-overlay'
+        o.style.cssText =
+          'position:fixed;inset:0;z-index:9999;' +
+          'background:#ecf5ff;pointer-events:none'
+        document.documentElement.appendChild(o)
+      })()
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>黄河项目平台</title>
   </head>

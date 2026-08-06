@@ -1,53 +1,928 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import Button from 'primevue/button'
-import Card from 'primevue/card'
-import DataView from 'primevue/dataview'
-import { NSelect } from 'naive-ui'
 import { applicationScenarios, productCatalog } from '../data/siteContent.js'
 
-const props = defineProps({ selectedScenario: { type: String, default: '' } })
-const emit = defineEmits(['open-inquiry'])
-const validScenarioKeys = new Set(applicationScenarios.map((item) => item.key))
-const queryScenario = new URLSearchParams(window.location.search).get('scenario')
-const resolveScenario = (value) => (validScenarioKeys.has(value) ? value : 'all')
-const activeScenario = ref(resolveScenario(props.selectedScenario || queryScenario))
-watch(() => props.selectedScenario, (value) => { if (value) activeScenario.value = resolveScenario(value) })
-const scenarioLookup = Object.fromEntries(applicationScenarios.map((item) => [item.key, item.title]))
-const scenarioOptions = computed(() => [{ label: '全部产品', value: 'all' }, ...applicationScenarios.map((item) => ({ label: item.title, value: item.key }))])
-const visibleProducts = computed(() => activeScenario.value === 'all' ? productCatalog : productCatalog.filter((item) => item.scenarioKeys.includes(activeScenario.value)))
+const props = defineProps({
+  selectedScenario: {
+    type: String,
+    default: '',
+  },
+})
+
+const emit = defineEmits(['open-inquiry', 'select-scenario'])
+
+const categories = [
+  {
+    key: 'power',
+    title: '35kV及以下塑料绝缘电力电缆',
+    label: '电力电缆',
+    note: '主干供电',
+    productKeys: ['10kv-power-cable', '35kv-power-cable', 'low-voltage-power-cable'],
+  },
+  {
+    key: 'building',
+    title: '建筑配电与末端布线',
+    label: '建筑配电',
+    note: '楼宇系统',
+    productKeys: ['low-voltage-power-cable', 'building-wire', 'branch-cable'],
+  },
+  {
+    key: 'control',
+    title: '工业控制与自动化连接',
+    label: '工业控制',
+    note: '自动化场景',
+    productKeys: ['control-cable', 'low-voltage-power-cable'],
+  },
+  {
+    key: 'overhead',
+    title: '10kV及1KV架空导线',
+    label: '架空导线',
+    note: '户外线路',
+    productKeys: ['overhead-insulated-conductor', 'aluminum-stranded-conductor'],
+  },
+  {
+    key: 'mineral',
+    title: '矿物质绝缘电缆',
+    label: '矿物绝缘',
+    note: '耐火与特种',
+    productKeys: ['mineral-insulated-cable'],
+  },
+  {
+    key: 'pv',
+    title: '光伏电缆',
+    label: '光伏电缆',
+    note: '新能源应用',
+    productKeys: [],
+    fallbackProduct: {
+      key: 'photovoltaic-cable',
+      title: '光伏电缆',
+      voltage: '光伏系统专用',
+      image: '/cable-assets/products/photovoltaic.jpg',
+      tags: ['新能源应用', '直流侧连接', '耐候运行'],
+      featureList: ['适用于光伏组件与逆变器之间的直流连接', '兼顾户外耐候、耐紫外与长期运行稳定性'],
+    },
+  },
+]
+
+const scenarioCategoryMap = {
+  'power-transmission-projects': 'power',
+  'building-distribution': 'building',
+  'industrial-control': 'control',
+  'overhead-transmission': 'overhead',
+  'fire-special-use': 'mineral',
+  'new-energy-application': 'pv',
+}
+
+const activeCategory = ref(scenarioCategoryMap[props.selectedScenario] || 'power')
+
+const currentScenario = computed(() => applicationScenarios.find((item) => item.key === props.selectedScenario) || applicationScenarios[0])
+const currentCategory = computed(() => categories.find((item) => item.key === activeCategory.value) || categories[0])
+const visibleProducts = computed(() => {
+  const products = productCatalog.filter((item) => currentCategory.value.productKeys.includes(item.key))
+  if (products.length > 0) return products
+  return currentCategory.value.fallbackProduct ? [currentCategory.value.fallbackProduct] : []
+})
+const pageSize = 3
+const catalogPage = ref(0)
+const catalogPageCount = computed(() => Math.max(1, Math.ceil(visibleProducts.value.length / pageSize)))
+const paginatedProducts = computed(() => visibleProducts.value.slice(catalogPage.value * pageSize, (catalogPage.value + 1) * pageSize))
+
+watch(() => props.selectedScenario, (value) => {
+  const nextCategory = scenarioCategoryMap[value]
+  if (nextCategory) activeCategory.value = nextCategory
+})
+
+watch(activeCategory, () => {
+  catalogPage.value = 0
+})
+
+watch(catalogPageCount, (count) => {
+  catalogPage.value = Math.min(catalogPage.value, count - 1)
+})
+
+function selectCategory(categoryKey) {
+  activeCategory.value = categoryKey
+}
+
+function selectScenario(scenarioKey) {
+  emit('select-scenario', scenarioKey)
+}
+
+function changeCatalogPage(direction) {
+  catalogPage.value = Math.min(catalogPageCount.value - 1, Math.max(0, catalogPage.value + direction))
+}
 </script>
 
 <template>
-  <section id="product-system" class="product-system section-pad">
-    <div class="product-system-head">
-      <div>
-        <p class="kicker">PRODUCT SYSTEM</p>
-        <h2>按应用场景筛选产品体系，<em>把选型入口前置</em></h2>
-        <p class="product-system-intro">产品分类、应用场景与技术特性统一来自数据目录，首页与产品页共享同一套信息。</p>
-      </div>
-      <div class="product-system-summary"><span>CATALOG</span><strong>{{ visibleProducts.length }} / {{ productCatalog.length }}</strong><small>当前展示产品 / 全部目录</small></div>
+  <section id="product-system" class="product-center product-center-overview product-system section-pad">
+    <nav class="product-scenario-nav" aria-label="应用场景导航">
+      <button
+        v-for="scenario in applicationScenarios"
+        :key="scenario.key"
+        type="button"
+        class="product-scenario-nav-item"
+        :class="{ 'is-active': currentScenario.key === scenario.key }"
+        :aria-pressed="currentScenario.key === scenario.key"
+        @click="selectScenario(scenario.key)"
+      >
+        <span class="product-scenario-nav-icon" aria-hidden="true">{{ scenario.icon }}</span>
+        <strong>{{ scenario.title }}</strong>
+      </button>
+    </nav>
+
+    <div class="product-center-heading" data-product-reveal>
+      <p class="kicker">PRODUCT CENTER</p>
+      <h2>选择适合{{ currentScenario.title }}的产品</h2>
+      <span aria-hidden="true"></span>
     </div>
 
-    <div class="product-system-toolbar">
-      <el-tabs v-model="activeScenario" class="product-system-tabs">
-        <el-tab-pane label="全部产品" name="all" />
-        <el-tab-pane v-for="scenario in applicationScenarios" :key="scenario.key" :label="scenario.title" :name="scenario.key" />
-      </el-tabs>
-      <n-select v-model:value="activeScenario" class="product-system-select" :options="scenarioOptions" size="large" />
-    </div>
-
-    <DataView :value="visibleProducts" data-key="key">
-      <template #list="{ items }">
-        <div class="product-grid">
-          <Card v-for="product in items" :key="product.key" class="product-card">
-            <template #header><div class="product-card-media"><img :alt="product.title" :src="product.image" /><span>{{ product.title }}</span></div></template>
-            <template #title><div class="product-card-title"><h3>{{ product.title }}</h3><small>适用 {{ product.scenarioKeys.length }} 类场景</small></div></template>
-            <template #content><div class="product-card-body"><div class="product-scenarios"><b>适用场景</b><p>{{ product.scenarioKeys.map((key) => scenarioLookup[key]).join('、') }}</p></div></div></template>
-            <template #footer><div class="product-card-footer"><Button class="product-consult-button" label="技术咨询" @click="emit('open-inquiry', product)" /></div></template>
-          </Card>
+    <div id="product-catalog" class="product-center-catalog">
+      <header class="product-catalog-heading" data-product-reveal>
+        <div>
+          <span class="product-catalog-eyebrow">CURRENT SERIES / {{ currentCategory.label }}</span>
+          <h2>{{ currentCategory.title }}</h2>
         </div>
-      </template>
-    </DataView>
+        <div class="product-catalog-heading-actions">
+          <span class="product-catalog-count">{{ String(visibleProducts.length).padStart(2, '0') }} PRODUCTS</span>
+          <div v-if="catalogPageCount > 1" class="product-catalog-pagination" aria-label="产品目录分页">
+            <button type="button" :disabled="catalogPage === 0" aria-label="上一页产品" @click="changeCatalogPage(-1)">←</button>
+            <span>{{ String(catalogPage + 1).padStart(2, '0') }} / {{ String(catalogPageCount).padStart(2, '0') }}</span>
+            <button type="button" :disabled="catalogPage === catalogPageCount - 1" aria-label="下一页产品" @click="changeCatalogPage(1)">→</button>
+          </div>
+        </div>
+      </header>
+
+      <div v-if="paginatedProducts.length" class="product-catalog-grid">
+        <article
+          v-for="product in paginatedProducts"
+          :key="product.key"
+          class="product-catalog-card"
+          data-product-reveal
+        >
+          <div class="product-catalog-media">
+            <img :src="product.image" :alt="product.title" loading="lazy">
+            <span>{{ product.voltage }}</span>
+          </div>
+          <div class="product-catalog-card-body">
+            <div class="product-catalog-card-title">
+              <span>PRODUCT {{ product.key.toUpperCase().replaceAll('-', ' ') }}</span>
+              <h3>{{ product.title }}</h3>
+            </div>
+            <div class="product-catalog-tags">
+              <small v-for="tag in product.tags?.slice(0, 3)" :key="tag">{{ tag }}</small>
+            </div>
+            <button type="button" class="product-catalog-action" @click="emit('open-inquiry', product)">
+              技术咨询 <span>↗</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.product-center {
+  --product-ink: #0c2943;
+  --product-blue: #1679c5;
+  --product-line: rgba(22, 121, 197, .18);
+  box-sizing: border-box;
+  color: var(--product-ink);
+  background: #f7fbff;
+}
+
+.product-center-overview {
+  min-height: calc(100dvh - 110px);
+  padding-top: 0;
+  padding-bottom: 28px;
+  overflow: hidden;
+  scroll-margin-top: 75px;
+}
+
+.product-scenario-nav {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  width: 100%;
+  border-top: 1px solid var(--product-line);
+  border-bottom: 1px solid var(--product-line);
+  background: #fff;
+  margin-left: calc(-1 * clamp(24px, 7vw, 120px));
+  width: calc(100% + 2 * clamp(24px, 7vw, 120px));
+}
+
+.product-scenario-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 70px;
+  padding: 12px 10px;
+  border: 0;
+  border-right: 1px solid var(--product-line);
+  color: #70869a;
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+  transition: color 180ms ease, background 180ms ease;
+}
+
+.product-scenario-nav-item:last-child { border-right: 0; }
+
+.product-scenario-nav-item:hover,
+.product-scenario-nav-item.is-active {
+  color: var(--product-blue);
+  background: #eef7ff;
+}
+
+.product-scenario-nav-item.is-active {
+  box-shadow: inset 0 -3px 0 var(--product-blue);
+}
+
+.product-scenario-nav-icon {
+  font-size: 21px;
+  filter: saturate(.7);
+}
+
+.product-context-panel {
+  display: grid;
+  grid-template-columns: minmax(210px, .34fr) minmax(0, 1fr) auto;
+  gap: 32px;
+  align-items: center;
+  width: min(100%, 1400px);
+  margin: 54px auto 0;
+  padding: 34px 42px;
+  border: 1px solid rgba(22, 121, 197, .08);
+  border-radius: 8px;
+  background: #f1f7fc;
+}
+
+.product-context-panel h1 {
+  margin: 0;
+  color: var(--product-ink);
+  font-size: clamp(30px, 3.6vw, 52px);
+  font-weight: 500;
+  letter-spacing: -.06em;
+  line-height: 1.05;
+}
+
+.product-context-panel p {
+  max-width: 700px;
+  margin: 0;
+  color: #678197;
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.product-context-panel button {
+  min-width: 124px;
+  padding: 11px 18px;
+  border: 1px solid var(--product-blue);
+  border-radius: 999px;
+  color: var(--product-blue);
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.product-context-panel button span { margin-left: 8px; }
+
+.product-center-heading {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 42px auto 30px;
+  text-align: center;
+}
+
+.product-center-heading .kicker { margin: 0; }
+
+.product-center-heading h2 {
+  margin: 0;
+  color: var(--product-ink);
+  font-size: clamp(28px, 3.3vw, 46px);
+  letter-spacing: -.07em;
+  line-height: 1.15;
+}
+
+.product-center-heading > span {
+  display: block;
+  width: 112px;
+  height: 3px;
+  margin-top: 4px;
+  background: var(--product-blue);
+}
+
+.product-category-strip {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: min(100%, 1400px);
+  margin: 0 auto 22px;
+  border-bottom: 1px solid var(--product-line);
+}
+
+.product-category-strip-label {
+  flex: 0 0 auto;
+  color: var(--product-blue);
+  font: 10px/1.4 'DM Mono', monospace;
+  letter-spacing: .12em;
+}
+
+.product-category-strip .product-category-nav {
+  position: static;
+  display: flex;
+  flex: 1;
+  gap: 0;
+  overflow-x: auto;
+}
+
+.product-category-strip .product-category-item {
+  flex: 1 0 150px;
+  min-height: 52px;
+  padding: 7px 14px;
+  border-bottom: 0;
+  border-left: 1px solid var(--product-line);
+}
+
+.product-category-strip .product-category-item:hover,
+.product-category-strip .product-category-item.is-active {
+  padding-left: 14px;
+}
+
+.product-center-hero,
+.product-center-layout,
+.product-center-overview-layout,
+.product-center-catalog {
+  width: min(100%, 1400px);
+  margin: 0 auto;
+}
+
+.product-center-overview-layout {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) minmax(240px, .72fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.product-overview-label {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+}
+
+.product-overview-label span {
+  color: var(--product-blue);
+  font: 10px/1.4 'DM Mono', monospace;
+  letter-spacing: .12em;
+}
+
+.product-overview-label strong {
+  color: var(--product-ink);
+  font-size: 17px;
+}
+
+.product-overview-note {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-height: 100%;
+  padding: 10px 0 8px 18px;
+  border-left: 1px solid var(--product-line);
+}
+
+.product-overview-note > span {
+  color: var(--product-blue);
+  font: 11px 'DM Mono', monospace;
+  letter-spacing: .1em;
+}
+
+.product-overview-note strong {
+  color: var(--product-ink);
+  font-size: 26px;
+  line-height: 1.3;
+}
+
+.product-overview-note p {
+  margin: 0;
+  color: #69859b;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.product-overview-note button {
+  justify-self: start;
+  padding: 0 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--product-blue);
+  color: var(--product-blue);
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.product-center-catalog {
+  width: min(100%, 1400px);
+  max-width: none;
+  margin-top: 20px;
+}
+
+.product-center-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 280px;
+  gap: 28px;
+  align-items: center;
+  padding-bottom: 22px;
+}
+
+.product-center-hero h1 {
+  margin: 18px 0 18px;
+  color: var(--product-ink);
+  font-size: clamp(40px, 4.7vw, 64px);
+  font-weight: 700;
+  letter-spacing: -.08em;
+  line-height: .98;
+}
+
+.product-center-hero h1 em {
+  color: var(--product-blue);
+  font-style: normal;
+}
+
+.product-center-lead {
+  max-width: 470px;
+  margin: 0;
+  color: #5e7b93;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.product-center-back {
+  align-self: end;
+  padding: 0 0 7px;
+  border-bottom: 1px solid var(--product-blue);
+  color: var(--product-blue);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.product-center-back span {
+  display: inline-block;
+  margin-left: 7px;
+  transition: transform 180ms ease;
+}
+
+.product-center-back:hover span {
+  transform: translate(3px, -3px);
+}
+
+.product-center-metrics {
+  padding: 10px 0 0 18px;
+  border-left: 1px solid var(--product-line);
+}
+
+.product-center-metrics > span,
+.product-center-metrics > small,
+.product-catalog-eyebrow,
+.product-category-nav-heading span,
+.product-catalog-card-title > span {
+  color: var(--product-blue);
+  font: 10px/1.4 'DM Mono', monospace;
+  letter-spacing: .12em;
+}
+
+.product-center-metrics strong {
+  display: block;
+  margin-top: 10px;
+  color: var(--product-ink);
+  font: 700 48px/.95 'DM Mono', monospace;
+  letter-spacing: -.08em;
+}
+
+.product-center-metrics p {
+  margin: 6px 0 12px;
+  color: #5e7b93;
+  font-size: 13px;
+}
+
+.product-center-metric-line {
+  width: 100%;
+  height: 1px;
+  margin-bottom: 14px;
+  background: var(--product-line);
+}
+
+.product-center-metrics small {
+  color: #7290a6;
+  letter-spacing: .02em;
+}
+
+.product-center-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 54px;
+  align-items: start;
+}
+
+.product-category-nav {
+  position: sticky;
+  top: 110px;
+}
+
+.product-category-nav-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--product-line);
+}
+
+.product-category-nav-heading small {
+  color: #7792a7;
+  font-size: 12px;
+}
+
+.product-category-item {
+  display: grid;
+  grid-template-columns: 30px 1fr 30px;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--product-line);
+  color: var(--product-ink);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: color 180ms ease, padding 220ms ease;
+}
+
+.product-category-item:hover,
+.product-category-item.is-active {
+  padding-left: 10px;
+  color: var(--product-blue);
+}
+
+.product-category-index {
+  color: #93abc0;
+  font: 11px 'DM Mono', monospace;
+}
+
+.product-category-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.product-category-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.product-category-copy small {
+  color: #8aa2b5;
+  font-size: 11px;
+}
+
+.product-category-arrow {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid rgba(22, 121, 197, .18);
+  border-radius: 50%;
+  color: #8ba5b8;
+  font-size: 15px;
+  transition: color 180ms ease, background 180ms ease, transform 180ms ease;
+}
+
+.product-category-item:hover .product-category-arrow,
+.product-category-item.is-active .product-category-arrow {
+  color: #fff;
+  background: var(--product-blue);
+  transform: rotate(45deg);
+}
+
+.product-catalog-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--product-line);
+}
+
+.product-catalog-heading h2 {
+  margin: 7px 0 0;
+  color: var(--product-ink);
+  font-size: clamp(22px, 2.4vw, 34px);
+  letter-spacing: -.06em;
+  line-height: 1.1;
+}
+
+.product-catalog-count {
+  color: #7d98ac;
+  font: 11px 'DM Mono', monospace;
+  white-space: nowrap;
+}
+
+.product-catalog-heading-actions {
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+}
+
+.product-catalog-pagination {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #7d98ac;
+  font: 11px 'DM Mono', monospace;
+}
+
+.product-catalog-pagination button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--product-line);
+  border-radius: 50%;
+  color: var(--product-blue);
+  background: transparent;
+  cursor: pointer;
+  transition: color 180ms ease, background 180ms ease, opacity 180ms ease;
+}
+
+.product-catalog-pagination button:hover:not(:disabled) {
+  color: #fff;
+  background: var(--product-blue);
+}
+
+.product-catalog-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: .35;
+}
+
+.product-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  padding-top: 14px;
+}
+
+.product-catalog-card {
+  min-width: 0;
+  border-top: 1px solid rgba(22, 121, 197, .16);
+  background: transparent;
+  transition: transform 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+
+.product-catalog-card:hover {
+  border-color: rgba(22, 121, 197, .35);
+  transform: translateY(-5px);
+}
+
+.product-catalog-media {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: #eaf4fb;
+}
+
+.product-catalog-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 500ms cubic-bezier(.2, .7, .2, 1);
+}
+
+.product-catalog-card:hover .product-catalog-media img {
+  transform: scale(1.04);
+}
+
+.product-catalog-media span {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 6px 8px;
+  color: #fff;
+  background: rgba(12, 41, 67, .76);
+  font: 10px 'DM Mono', monospace;
+}
+
+.product-catalog-card-body {
+  display: grid;
+  gap: 11px;
+  padding: 14px 0 0;
+}
+
+.product-catalog-card-title {
+  display: grid;
+  gap: 8px;
+}
+
+.product-catalog-card-title h3 {
+  min-height: 38px;
+  margin: 0;
+  color: var(--product-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.product-catalog-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.product-catalog-tags small {
+  padding: 5px 7px;
+  color: #5d839c;
+  border: 1px solid rgba(22, 121, 197, .14);
+  font-size: 10px;
+}
+
+.product-catalog-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--product-line);
+  color: var(--product-blue);
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+
+.product-catalog-action span {
+  font-size: 18px;
+  transition: transform 180ms ease;
+}
+
+.product-catalog-action:hover span {
+  transform: translate(3px, -3px);
+}
+
+@media (max-width: 980px) {
+  .product-scenario-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .product-context-panel {
+    grid-template-columns: 1fr auto;
+    gap: 18px;
+    padding: 28px;
+  }
+
+  .product-context-panel p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .product-context-panel button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .product-center-hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .product-center-back {
+    justify-self: start;
+    align-self: auto;
+  }
+
+  .product-center-metrics {
+    max-width: 360px;
+  }
+
+  .product-center-overview {
+    overflow: visible;
+  }
+
+  .product-center-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .product-center-overview-layout {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+
+  .product-overview-note {
+    grid-column: 2;
+  }
+
+  .product-catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .product-scenario-nav {
+    display: flex;
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+
+  .product-scenario-nav-item {
+    flex: 0 0 150px;
+  }
+
+  .product-context-panel {
+    grid-template-columns: 1fr;
+    margin-top: 28px;
+    padding: 24px 20px;
+  }
+
+  .product-context-panel p,
+  .product-context-panel button {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .product-context-panel button {
+    justify-self: start;
+  }
+
+  .product-center-heading {
+    margin-top: 34px;
+  }
+
+  .product-category-strip {
+    display: block;
+    margin-bottom: 18px;
+  }
+
+  .product-category-strip-label {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .product-center-overview-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .product-overview-note {
+    grid-column: auto;
+    border-top: 1px solid var(--product-line);
+    border-left: 0;
+    padding: 18px 0 0;
+  }
+
+  .product-center-catalog {
+    margin-top: 34px;
+  }
+
+  .product-center-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .product-category-nav {
+    position: static;
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 10px;
+    scrollbar-width: none;
+  }
+
+  .product-category-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .product-category-nav-heading {
+    display: none;
+  }
+
+  .product-category-item {
+    display: flex;
+    flex: 0 0 190px;
+    min-height: 58px;
+    padding: 10px 12px;
+    border: 1px solid var(--product-line);
+  }
+
+  .product-category-item:hover,
+  .product-category-item.is-active {
+    padding-left: 12px;
+  }
+
+  .product-category-arrow {
+    margin-left: auto;
+  }
+
+  .product-catalog-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
