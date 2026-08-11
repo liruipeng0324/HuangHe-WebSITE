@@ -57,7 +57,7 @@ const categories = [
       key: 'photovoltaic-cable',
       title: '光伏电缆',
       voltage: '光伏系统专用',
-      image: '/cable-assets/products/photovoltaic.jpg',
+      image: '/cable-assets/products/光伏电缆PV1-F.png?v=20260810-3',
       tags: ['新能源应用', '直流侧连接', '耐候运行'],
       featureList: ['适用于光伏组件与逆变器之间的直流连接', '兼顾户外耐候、耐紫外与长期运行稳定性'],
     },
@@ -347,7 +347,7 @@ function changeCatalogPage(direction) {
 
 .product-category-strip .product-category-item:hover,
 .product-category-strip .product-category-item.is-active {
-  padding-left: 14px;
+  --product-category-shift: 0px;
 }
 
 .product-center-hero,
@@ -557,12 +557,18 @@ function changeCatalogPage(direction) {
   background: transparent;
   cursor: pointer;
   text-align: left;
-  transition: color 180ms ease, padding 220ms ease;
+  --product-category-shift: 0px;
+  transition: color 180ms ease;
+}
+
+.product-category-item > * {
+  transform: translateX(var(--product-category-shift));
+  transition: transform 220ms ease;
 }
 
 .product-category-item:hover,
 .product-category-item.is-active {
-  padding-left: 10px;
+  --product-category-shift: 10px;
   color: var(--product-blue);
 }
 
@@ -586,7 +592,7 @@ function changeCatalogPage(direction) {
   font-size: 11px;
 }
 
-.product-category-arrow {
+.product-category-item > .product-category-arrow {
   display: grid;
   width: 28px;
   height: 28px;
@@ -598,11 +604,11 @@ function changeCatalogPage(direction) {
   transition: color 180ms ease, background 180ms ease, transform 180ms ease;
 }
 
-.product-category-item:hover .product-category-arrow,
-.product-category-item.is-active .product-category-arrow {
+.product-category-item:hover > .product-category-arrow,
+.product-category-item.is-active > .product-category-arrow {
   color: #fff;
   background: var(--product-blue);
-  transform: rotate(45deg);
+  transform: translateX(var(--product-category-shift)) rotate(45deg);
 }
 
 .product-catalog-heading {
@@ -770,6 +776,21 @@ function changeCatalogPage(direction) {
   transform: translate(3px, -3px);
 }
 
+@media (min-width: 981px) {
+  .product-catalog-media {
+    /* Keep the complete source image visible without introducing white bars. */
+    background: #eaf4fb;
+  }
+
+  .product-catalog-media img {
+    object-fit: contain;
+  }
+
+  .product-catalog-card:hover .product-catalog-media img {
+    transform: none;
+  }
+}
+
 @media (max-width: 980px) {
   .product-scenario-nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -914,7 +935,7 @@ function changeCatalogPage(direction) {
 
   .product-category-item:hover,
   .product-category-item.is-active {
-    padding-left: 12px;
+    --product-category-shift: 0px;
   }
 
   .product-category-arrow {

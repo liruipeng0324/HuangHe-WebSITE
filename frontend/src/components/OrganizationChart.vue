@@ -10,9 +10,40 @@ const svgSize = ref({ width: 0, height: 0 })
 const hoveredNodeId = ref(null)
 
 // 修改组织数据：frontend/src/data/organizationData.js
+const MIN_READABLE_SCALE = 0.7
 const chartWidth = 1560
 const chartHeight = 540
 const centerX = 760
+const standardChart = Object.freeze({
+  width: chartWidth,
+  height: chartHeight,
+  centerX,
+  majorGap: 244,
+  directStart: centerX + 500,
+  directStep: 92,
+})
+const compactChart = Object.freeze({
+  width: 1220,
+  height: 520,
+  centerX: 610,
+  majorGap: 184,
+  directStart: 1000,
+  directStep: 82,
+})
+const chartMetrics = ref(standardChart)
+const organizationFit = ref({
+  layout: 'wide',
+  mode: 'fit',
+  scale: 1,
+  designWidth: standardChart.width,
+  designHeight: standardChart.height,
+  frameWidth: standardChart.width,
+  frameHeight: standardChart.height,
+})
+const organizationRootStyle = computed(() => ({
+  '--organization-chart-width': `${chartMetrics.value.width}px`,
+  '--organization-chart-height': `${chartMetrics.value.height}px`,
+}))
 
 function setNodeRef(element, id) {
   if (element) nodeEls.value[id] = element
@@ -38,7 +69,7 @@ function getMainBranch(root) {
   return branch
 }
 
-function buildLayout(root) {
+function buildLayout(root, metrics = standardChart) {
   const mainBranch = getMainBranch(root)
   const chairman = mainBranch[0]
   const generalManager = mainBranch[1]
@@ -53,13 +84,13 @@ function buildLayout(root) {
       parentId: index > 0 ? mainBranch[index - 1].id : null,
       kind: 'core',
       level: index,
-      x: centerX,
+      x: metrics.centerX,
       y: 18 + index * 88,
     })
   })
 
-  const majorGap = majorNodes.length > 1 ? 244 : 0
-  const majorStart = centerX - ((majorNodes.length - 1) * majorGap) / 2
+  const majorGap = majorNodes.length > 1 ? metrics.majorGap : 0
+  const majorStart = metrics.centerX - ((majorNodes.length - 1) * majorGap) / 2
   majorNodes.forEach((node, index) => {
     nodes.push({
       ...node,
@@ -91,7 +122,7 @@ function buildLayout(root) {
       parentId: generalManager.id,
       kind: 'direct',
       level: 2,
-      x: centerX + 500 + index * 92,
+      x: metrics.directStart + index * metrics.directStep,
       y: 104,
     })
   })
@@ -99,9 +130,23 @@ function buildLayout(root) {
   return nodes
 }
 
-const layoutNodes = computed(() => buildLayout(organizationData))
+const layoutNodes = computed(() => buildLayout(organizationData, chartMetrics.value))
 
 const directNodes = computed(() => layoutNodes.value.filter((node) => node.kind === 'direct'))
+
+const mobileChairman = computed(() => organizationData)
+const mobileGeneralManager = computed(() => (
+  mobileChairman.value.children?.find((node) => !node.direct) || null
+))
+const mobileChiefEngineer = computed(() => (
+  mobileGeneralManager.value?.children?.find((node) => !node.direct) || null
+))
+const mobileDirectReports = computed(() => (
+  mobileGeneralManager.value?.children?.filter((node) => node.direct) || []
+))
+const mobileMajorBranches = computed(() => (
+  mobileChiefEngineer.value?.children?.filter((node) => !node.direct) || []
+))
 
 const layoutEdges = computed(() => {
   const edges = []
@@ -117,20 +162,21 @@ const layoutEdges = computed(() => {
   return edges
 })
 
-function relativeRect(element, rootRect) {
+function relativeRect(element, rootRect, scale = 1) {
   const rect = element.getBoundingClientRect()
+  const normalizedScale = Math.max(scale || 1, Number.EPSILON)
   return {
-    left: rect.left - rootRect.left,
-    right: rect.right - rootRect.left,
-    top: rect.top - rootRect.top,
-    bottom: rect.bottom - rootRect.top,
-    centerX: rect.left + rect.width / 2 - rootRect.left,
+    left: (rect.left - rootRect.left) / normalizedScale,
+    right: (rect.right - rootRect.left) / normalizedScale,
+    top: (rect.top - rootRect.top) / normalizedScale,
+    bottom: (rect.bottom - rootRect.top) / normalizedScale,
+    centerX: (rect.left + rect.width / 2 - rootRect.left) / normalizedScale,
   }
 }
 
-function calculatePath(parent, child, rootRect) {
-  const parentRect = relativeRect(parent, rootRect)
-  const childRect = relativeRect(child, rootRect)
+function calculatePath(parent, child, rootRect, scale) {
+  const parentRect = relativeRect(parent, rootRect, scale)
+  const childRect = relativeRect(child, rootRect, scale)
   const branchY = parentRect.bottom + Math.max(22, (childRect.top - parentRect.bottom) / 2)
 
   return `M ${parentRect.centerX} ${parentRect.bottom} V ${branchY} H ${childRect.centerX} V ${childRect.top}`
@@ -140,9 +186,10 @@ function recalculatePaths() {
   if (!chartEl.value) return
 
   const rootRect = chartEl.value.getBoundingClientRect()
+  const scale = organizationFit.value.scale || 1
   svgSize.value = {
-    width: chartEl.value.clientWidth,
-    height: chartEl.value.clientHeight,
+    width: chartMetrics.value.width,
+    height: chartMetrics.value.height,
   }
 
   paths.value = layoutEdges.value.flatMap((edge) => {
@@ -154,12 +201,40 @@ function recalculatePaths() {
       id: `${edge.parentId}-${edge.childId}`,
       parentId: edge.parentId,
       childId: edge.childId,
-      path: calculatePath(parent, child, rootRect),
+      path: calculatePath(parent, child, rootRect, scale),
     }]
   })
 }
 
+function updateOrganizationFit() {
+  if (!viewportEl.value) return
+
+  const measuredWidth = viewportEl.value.clientWidth
+  const viewportWidth = Math.min(measuredWidth, viewportEl.value.getBoundingClientRect().width)
+  const layout = viewportWidth > 760 && viewportWidth <= 1100 ? 'compact' : 'wide'
+  const design = layout === 'compact' ? compactChart : standardChart
+  const naturalScale = viewportWidth > 0 ? Math.min(1, viewportWidth / design.width) : 1
+  const mode = naturalScale >= MIN_READABLE_SCALE ? 'fit' : 'scroll'
+  const scale = mode === 'fit' ? naturalScale : 1
+  const wasScrollable = organizationFit.value.mode === 'scroll'
+
+  chartMetrics.value = design
+  organizationFit.value = {
+    layout,
+    mode,
+    scale,
+    designWidth: design.width,
+    designHeight: design.height,
+    frameWidth: design.width * scale,
+    frameHeight: design.height * scale,
+  }
+
+  if (mode === 'scroll' && !wasScrollable) viewportEl.value.scrollLeft = 0
+}
+
 async function refreshLayout() {
+  await nextTick()
+  updateOrganizationFit()
   await nextTick()
   recalculatePaths()
 }
@@ -168,10 +243,10 @@ let resizeObserver = null
 
 onMounted(async () => {
   await refreshLayout()
-  window.addEventListener('resize', recalculatePaths)
+  window.addEventListener('resize', refreshLayout)
 
   if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(recalculatePaths)
+    resizeObserver = new ResizeObserver(() => refreshLayout())
     resizeObserver.observe(chartEl.value)
     resizeObserver.observe(viewportEl.value)
     Object.values(nodeEls.value).forEach((node) => resizeObserver.observe(node))
@@ -181,13 +256,19 @@ onMounted(async () => {
 watch(layoutNodes, refreshLayout, { deep: true })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', recalculatePaths)
+  window.removeEventListener('resize', refreshLayout)
   resizeObserver?.disconnect()
 })
 </script>
 
 <template>
-  <section class="organization-chart" aria-labelledby="organization-chart-title">
+  <section
+    class="organization-chart"
+    :data-diagram-layout="organizationFit.layout"
+    :data-diagram-mode="organizationFit.mode"
+    :style="organizationRootStyle"
+    aria-labelledby="organization-chart-title"
+  >
     <header class="organization-chart-heading" data-about-reveal>
       <div>
         <span class="kicker">ORGANIZATION</span>
@@ -196,12 +277,69 @@ onBeforeUnmount(() => {
       <p>围绕制造主业建立生产、质量、设备与市场服务协同体系。</p>
     </header>
 
-    <div ref="viewportEl" class="organization-chart-viewport">
+    <div class="organization-chart-mobile" aria-label="组织机构层级">
+      <ol class="organization-chart-mobile-hierarchy">
+        <li>
+          <span class="organization-chart-mobile-node is-chairman">{{ mobileChairman.name }}</span>
+          <ol v-if="mobileGeneralManager">
+            <li>
+              <span class="organization-chart-mobile-node is-general-manager">{{ mobileGeneralManager.name }}</span>
+
+              <div v-if="mobileDirectReports.length" class="organization-chart-mobile-direct">
+                <h3>总经理直属</h3>
+                <ul class="organization-chart-mobile-direct-list">
+                  <li v-for="node in mobileDirectReports" :key="node.id">
+                    <span class="organization-chart-mobile-node is-direct">{{ node.name }}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <ol v-if="mobileChiefEngineer">
+                <li>
+                  <span class="organization-chart-mobile-node is-chief-engineer">{{ mobileChiefEngineer.name }}</span>
+                  <ul class="organization-chart-mobile-branches">
+                    <li v-for="branch in mobileMajorBranches" :key="branch.id">
+                      <span class="organization-chart-mobile-node is-branch">{{ branch.name }}</span>
+                      <ul v-if="branch.children?.length">
+                        <li v-for="department in branch.children" :key="department.id">
+                          <span class="organization-chart-mobile-node is-department">{{ department.name }}</span>
+                        </li>
+                      </ul>
+                    </li>
+                  </ul>
+                </li>
+              </ol>
+            </li>
+          </ol>
+        </li>
+      </ol>
+    </div>
+
+    <div
+      ref="viewportEl"
+      class="organization-chart-viewport"
+      :aria-describedby="organizationFit.mode === 'scroll' ? 'organization-chart-scroll-hint' : undefined"
+    >
+      <p
+        v-if="organizationFit.mode === 'scroll'"
+        id="organization-chart-scroll-hint"
+        class="organization-chart-scroll-hint"
+      >横向滚动查看完整组织机构</p>
       <div
-        ref="chartEl"
-        class="organization-chart-canvas"
-        :style="{ width: `${chartWidth}px`, height: `${chartHeight}px` }"
+        class="organization-chart-fit-frame"
+        :style="{ width: `${organizationFit.frameWidth}px`, height: `${organizationFit.frameHeight}px` }"
       >
+        <div
+          ref="chartEl"
+          class="organization-chart-canvas"
+          :style="{
+            width: `${organizationFit.designWidth}px`,
+            height: `${organizationFit.designHeight}px`,
+            transform: `scale(${organizationFit.scale})`,
+            transformOrigin: 'top left',
+            margin: '0',
+          }"
+        >
         <svg
           class="organization-chart-lines"
           :viewBox="`0 0 ${svgSize.width || chartWidth} ${svgSize.height || chartHeight}`"
@@ -231,8 +369,11 @@ onBeforeUnmount(() => {
             class="organization-chart-node"
             :class="[`is-${node.kind}`, `is-level-${node.level}`]"
             :style="{ left: `${node.x}px`, top: `${node.y}px` }"
+            tabindex="0"
             @mouseenter="hoveredNodeId = node.id"
             @mouseleave="hoveredNodeId = null"
+            @focusin="hoveredNodeId = node.id"
+            @focusout="hoveredNodeId = null"
           >
             <div class="organization-chart-card">
               <span v-if="node.kind === 'major'" class="organization-chart-node-code">0{{ node.order }}</span>
@@ -240,6 +381,7 @@ onBeforeUnmount(() => {
             </div>
           </li>
         </ul>
+        </div>
       </div>
     </div>
   </section>
@@ -295,11 +437,32 @@ onBeforeUnmount(() => {
   display: none;
 }
 
+.organization-chart[data-diagram-mode='scroll'] .organization-chart-viewport {
+  scrollbar-width: thin;
+}
+
+.organization-chart[data-diagram-mode='scroll'] .organization-chart-viewport::-webkit-scrollbar {
+  display: block;
+  height: 8px;
+}
+
+.organization-chart-scroll-hint {
+  margin: 0 0 10px;
+  color: #5c7890;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.organization-chart-fit-frame {
+  position: relative;
+}
+
 .organization-chart-canvas {
   position: relative;
-  margin-inline: auto;
+  margin: 0;
   min-width: var(--organization-chart-width);
   min-height: var(--organization-chart-height);
+  transform-origin: top left;
   isolation: isolate;
   background:
     radial-gradient(circle at 50% 4%, rgba(22, 135, 217, .06), transparent 26%),
@@ -336,7 +499,7 @@ onBeforeUnmount(() => {
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
   opacity: .58;
-  transition: opacity 180ms ease, stroke-width 180ms ease;
+  transition: opacity 180ms ease, stroke 180ms ease;
 }
 
 .organization-chart-lines path.is-active {
@@ -383,6 +546,14 @@ onBeforeUnmount(() => {
   transform: translateY(-4px);
   border-color: var(--organization-blue-deep);
   box-shadow: 0 10px 20px rgba(22, 135, 217, .16);
+}
+
+.organization-chart-node:focus-visible .organization-chart-card {
+  transform: translateY(-4px);
+  border-color: var(--organization-blue-deep);
+  box-shadow: 0 10px 20px rgba(22, 135, 217, .16);
+  outline: 3px solid rgba(22, 135, 217, .28);
+  outline-offset: 4px;
 }
 
 .organization-chart-node-code {
@@ -471,15 +642,22 @@ onBeforeUnmount(() => {
   }
 
   .organization-chart-heading p {
+    width: 100%;
     max-width: 520px;
     text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .organization-chart-card {
+    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
   }
 }
 
 /* 修改移动端断点：当前断点允许组织架构保持完整宽度并横向触摸滑动。 */
 @media (max-width: 760px) {
   .organization-chart-heading h2 {
-    font-size: 2.3rem;
+    font-size: clamp(32px, 8.5vw, 36px);
   }
 
   .organization-chart-viewport {

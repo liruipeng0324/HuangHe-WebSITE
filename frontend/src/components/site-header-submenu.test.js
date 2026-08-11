@@ -46,4 +46,16 @@ describe('about navigation submenu', () => {
     assert.match(component, /aboutSectionObserver\?\.disconnect\(\)/)
     assert.match(style, /\.nav-submenu a\.is-current/)
   })
+
+  it('uses an accessible one-open mobile accordion and restores menu focus', () => {
+    assert.match(component, /const openMobileMenuKey = ref\(/)
+    assert.match(component, /function toggleMobileSubmenu\(key\)/)
+    assert.match(component, /openMobileMenuKey\.value = openMobileMenuKey\.value === key \? '' : key/)
+    assert.match(component, /:aria-label="menuOpen \? '关闭主菜单' : '打开主菜单'"/)
+    assert.match(component, /class="mobile-submenu-toggle"/)
+    assert.match(component, /:aria-expanded="openMobileMenuKey === item\.key"/)
+    assert.match(component, /@keydown="handleMenuKeydown"/)
+    assert.match(component, /function trapMenuFocus\(event\)/)
+    assert.match(component, /menuButtonRef\.value\?\.focus\(\)/)
+  })
 })

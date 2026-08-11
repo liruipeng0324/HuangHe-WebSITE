@@ -4,14 +4,14 @@ import { createGsapContext, gsap, prefersReducedMotion } from '../animations/gsa
 
 const root = ref(null)
 const products = [
-  ['35kV及以下塑料绝缘电力电缆', '35kv.jpg', '输配电场景'],
-  ['0.6/1kV柔性矿物质绝缘防火系列电力电缆', 'mineral.jpg', '柔性防火'],
-  ['光伏电缆', 'photovoltaic.jpg', '新能源应用'],
-  ['450/750V塑料绝缘控制电缆', 'control.jpg', '工业控制'],
-  ['1KV塑料绝缘电力电缆', 'low-voltage.jpg', '建筑配电'],
-  ['10kV及1KV交联聚乙烯绝缘架空电缆', 'overhead.jpg', '架空输电'],
-  ['JL/G1A钢芯铝绞线', 'aluminum.jpg', '电网导线'],
-  ['预分支电缆', 'branch.jpg', '建筑配电'],
+  ['35kV及以下塑料绝缘电力电缆', '35KV电力电缆.jpg?v=20260810-3', '输配电场景'],
+  ['0.6/1kV柔性矿物质绝缘防火系列电力电缆', '矿物绝缘电缆.png?v=20260810-3', '柔性防火'],
+  ['光伏电缆', '光伏电缆PV1-F.png?v=20260810-3', '新能源应用'],
+  ['450/750V塑料绝缘控制电缆', '控制电缆.png?v=20260810-3', '工业控制'],
+  ['1KV塑料绝缘电力电缆', '低压电力电缆.jpg?v=20260810-3', '建筑配电'],
+  ['10kV及1KV交联聚乙烯绝缘架空电缆', '架空绝缘导线.jpg?v=20260810-3', '架空输电'],
+  ['JL/G1A钢芯铝绞线', '钢芯铝绞线.jpg?v=20260810-3', '电网导线'],
+  ['预分支电缆', '预分支电缆.jpg?v=20260810-3', '建筑配电'],
 ]
 let ctx
 let observer
@@ -61,7 +61,7 @@ onBeforeUnmount(() => {
     <h2>产品中心</h2>
     <p class="home-product-intro">覆盖输配电、建筑配电与工业控制场景</p>
     <div class="home-product-grid">
-      <article v-for="[title, image, use] in products" :key="title" class="home-product-card" :class="{ 'home-product-card--photovoltaic': image === 'photovoltaic.jpg' }">
+      <article v-for="[title, image, use] in products" :key="title" class="home-product-card" :class="{ 'home-product-card--photovoltaic': image.startsWith('光伏电缆PV1-F.png') }">
         <img :src="`/cable-assets/products/${image}`" :alt="title" />
         <div class="home-product-card-copy">
           <div class="home-product-card-copy-content">

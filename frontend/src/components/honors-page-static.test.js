@@ -14,7 +14,7 @@ const style = readFileSync(path.join(root, 'style.css'), 'utf8')
 describe('honors page three-screen design', () => {
   it('renders qualifications and technology as two dedicated screens', () => {
     assert.match(component, /id="qualifications"[\s\S]*class="honors-screen honors-screen--archive/)
-    assert.match(component, /<h1 id="honors-qualifications-title">资质及荣誉<\/h1>/)
+    assert.match(component, /<h2 id="honors-qualifications-title">资质及荣誉<\/h2>/)
     assert.match(component, /id="technology"[\s\S]*class="honors-screen honors-screen--technology/)
     assert.match(component, /<h2 id="honors-technology-title">技术实力<\/h2>/)
   })

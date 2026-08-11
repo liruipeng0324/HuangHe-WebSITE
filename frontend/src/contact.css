@@ -1615,3 +1615,42 @@
     padding: 42px 20px;
   }
 }
+
+/* Mobile contact override: keep this after legacy contact rules. */
+@media (max-width: 900px) {
+  .contact-overview-content {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 28px !important;
+    width: 100%;
+  }
+
+  .contact-overview-content .contact-methods-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .contact-overview-content .contact-map-section {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+    width: 100% !important;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .contact-embedded-map,
+  .contact-embedded-map iframe {
+    display: block;
+    width: 100% !important;
+    max-width: 100%;
+  }
+
+  .contact-message-layout,
+  .contact-message-form {
+    grid-template-columns: 1fr !important;
+    width: 100%;
+  }
+}

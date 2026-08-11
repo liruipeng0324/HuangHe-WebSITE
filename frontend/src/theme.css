@@ -5,10 +5,14 @@
   --hh-blue-300: rgb(125, 183, 232);
   --hh-blue-400: rgb(121, 187, 255);
   --hh-blue-500: rgb(51, 126, 204);
+  --hh-blue-600: rgb(35, 100, 171);
+  --hh-blue-700: rgb(24, 76, 128);
   --hh-text-primary: #10324f;
   --hh-text-secondary: #5b7288;
   --hh-text-muted: #7a8fa4;
   --hh-text-on-primary: #ffffff;
+  --hh-ink-900: var(--hh-text-primary);
+  --hh-ink-600: var(--hh-text-secondary);
   --hh-surface-base: #ffffff;
   --hh-surface-soft: var(--hh-blue-50);
   --hh-surface-panel: rgba(255, 255, 255, 0.82);
@@ -25,6 +29,8 @@
   --hh-motion-drawer: 300ms;
   --hh-motion-reveal: 480ms;
   --hh-focus-ring: 0 0 0 3px rgba(121, 187, 255, 0.28);
+  --hh-page-gutter: clamp(24px, 7vw, 120px);
+  --hh-mobile-header-height: 90px;
   --hh-shell-utility-bg: var(--hh-surface-base);
   --hh-shell-utility-text: var(--hh-text-secondary);
   --hh-shell-utility-strong: var(--hh-text-primary);
@@ -152,5 +158,11 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --hh-mobile-header-height: calc(68px + env(safe-area-inset-top, 0px));
   }
 }

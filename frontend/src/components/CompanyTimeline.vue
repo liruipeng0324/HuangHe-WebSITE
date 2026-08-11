@@ -18,6 +18,59 @@ let gsapContext = null
 let timelineObserver = null
 
 const sortedTimeline = computed(() => [...timelineData].sort((a, b) => a.sort_order - b.sort_order))
+const openTimelineId = ref(sortedTimeline.value[0]?.id || null)
+
+function toggleTimelineItem(itemId) {
+  openTimelineId.value = openTimelineId.value === itemId ? null : itemId
+}
+
+const MIN_READABLE_SCALE = 0.7
+const TIMELINE_DESIGNS = Object.freeze({
+  wide: Object.freeze({
+    width: 1548,
+    cardWidth: 220,
+    cardHeight: 180,
+    horizontalStep: 166,
+    upperY: 10,
+    lowerY: 118,
+    trackHeight: 320,
+    markerHeight: 104,
+  }),
+  compact: Object.freeze({
+    width: 1220,
+    cardWidth: 180,
+    cardHeight: 156,
+    horizontalStep: 130,
+    upperY: 10,
+    lowerY: 104,
+    trackHeight: 280,
+    markerHeight: 104,
+  }),
+})
+
+const timelineFit = ref({
+  layout: 'wide',
+  mode: 'fit',
+  scale: 1,
+  designWidth: TIMELINE_DESIGNS.wide.width,
+  designHeight: TIMELINE_DESIGNS.wide.markerHeight + TIMELINE_DESIGNS.wide.trackHeight + TIMELINE_DESIGNS.wide.markerHeight,
+  designTrackHeight: TIMELINE_DESIGNS.wide.trackHeight,
+  designMarkerHeight: TIMELINE_DESIGNS.wide.markerHeight,
+  frameWidth: TIMELINE_DESIGNS.wide.width,
+  frameHeight: TIMELINE_DESIGNS.wide.markerHeight + TIMELINE_DESIGNS.wide.trackHeight + TIMELINE_DESIGNS.wide.markerHeight,
+})
+
+const timelineDesign = computed(() => TIMELINE_DESIGNS[timelineFit.value.layout])
+const timelineRootStyle = computed(() => ({
+  '--timeline-card-width': `${timelineDesign.value.cardWidth}px`,
+  '--timeline-card-height': `${timelineDesign.value.cardHeight}px`,
+  '--timeline-horizontal-step': `${timelineDesign.value.horizontalStep}px`,
+  '--timeline-list-width': `${timelineDesign.value.width}px`,
+  '--timeline-upper-y': `${timelineDesign.value.upperY}px`,
+  '--timeline-lower-y': `${timelineDesign.value.lowerY}px`,
+  '--timeline-track-height': `${timelineDesign.value.trackHeight}px`,
+  '--timeline-marker-height': `${timelineDesign.value.markerHeight}px`,
+}))
 
 function setCardRef(element, index) {
   if (element) cardEls.value[index] = element
@@ -39,20 +92,21 @@ function setSegmentRef(element, index, type) {
   if (type === 'line') segmentEls.value[index] = element
 }
 
-function cardRectInTrack(card, rootRect) {
+function cardRectInTrack(card, rootRect, scale = 1) {
   const rect = card.getBoundingClientRect()
+  const normalizedScale = Math.max(scale || 1, Number.EPSILON)
   return {
-    left: rect.left - rootRect.left,
-    right: rect.right - rootRect.left,
-    top: rect.top - rootRect.top,
-    bottom: rect.bottom - rootRect.top,
-    width: rect.width,
-    height: rect.height,
+    left: (rect.left - rootRect.left) / normalizedScale,
+    right: (rect.right - rootRect.left) / normalizedScale,
+    top: (rect.top - rootRect.top) / normalizedScale,
+    bottom: (rect.bottom - rootRect.top) / normalizedScale,
+    width: rect.width / normalizedScale,
+    height: rect.height / normalizedScale,
   }
 }
 
-function innerHexPath(card, index, rootRect) {
-  const rect = cardRectInTrack(card, rootRect)
+function innerHexPath(card, index, rootRect, scale) {
+  const rect = cardRectInTrack(card, rootRect, scale)
   const leftMidY = rect.top + rect.height / 2
   const rightMidY = leftMidY
   const leftCornerX = rect.left + rect.width * 0.25
@@ -62,8 +116,8 @@ function innerHexPath(card, index, rootRect) {
   return `M ${rect.left} ${leftMidY} L ${leftCornerX} ${edgeY} L ${rightCornerX} ${edgeY} L ${rect.right} ${rightMidY}`
 }
 
-function sidePoint(card, index, side, y, rootRect) {
-  const rect = cardRectInTrack(card, rootRect)
+function sidePoint(card, index, side, y, rootRect, scale) {
+  const rect = cardRectInTrack(card, rootRect, scale)
   const middleY = rect.top + rect.height / 2
   const isTop = index % 2 === 0
   const progress = isTop
@@ -76,9 +130,9 @@ function sidePoint(card, index, side, y, rootRect) {
   }
 }
 
-function connectionY(card, nextCard, index, rootRect) {
-  const current = cardRectInTrack(card, rootRect)
-  const next = cardRectInTrack(nextCard, rootRect)
+function connectionY(card, nextCard, index, rootRect, scale) {
+  const current = cardRectInTrack(card, rootRect, scale)
+  const next = cardRectInTrack(nextCard, rootRect, scale)
   const currentMiddle = current.top + current.height / 2
   const nextMiddle = next.top + next.height / 2
   const start = index % 2 === 0
@@ -94,8 +148,9 @@ function recalculatePaths() {
   if (!trackEl.value) return
 
   const rootRect = trackEl.value.getBoundingClientRect()
-  const width = trackEl.value.clientWidth
-  const height = trackEl.value.clientHeight
+  const scale = timelineFit.value.scale || 1
+  const width = timelineFit.value.designWidth || trackEl.value.clientWidth
+  const height = timelineFit.value.designTrackHeight || trackEl.value.clientHeight
   svgSize.value = { width, height }
 
   const cards = cardEls.value
@@ -107,14 +162,14 @@ function recalculatePaths() {
     const result = [{
       id: `${item.id}-inner-edge`,
       color: item.color,
-      path: innerHexPath(card, index, rootRect),
+      path: innerHexPath(card, index, rootRect, scale),
     }]
 
     const nextCard = cards[index + 1]
     if (nextCard) {
-      const y = connectionY(card, nextCard, index, rootRect)
-      const currentEdge = sidePoint(card, index, 'right', y, rootRect)
-      const nextEdge = sidePoint(nextCard, index + 1, 'left', y, rootRect)
+      const y = connectionY(card, nextCard, index, rootRect, scale)
+      const currentEdge = sidePoint(card, index, 'right', y, rootRect, scale)
+      const nextEdge = sidePoint(nextCard, index + 1, 'left', y, rootRect, scale)
       result.push({
         id: `${item.id}-${sortedTimeline.value[index + 1].id}-gap`,
         color: item.color,
@@ -126,7 +181,37 @@ function recalculatePaths() {
   })
 }
 
+function updateTimelineFit() {
+  if (!timelineViewportEl.value) return
+
+  const measuredWidth = timelineViewportEl.value.clientWidth
+  const viewportWidth = Math.min(measuredWidth, timelineViewportEl.value.getBoundingClientRect().width)
+  const layout = viewportWidth > 760 && viewportWidth <= 1100 ? 'compact' : 'wide'
+  const design = TIMELINE_DESIGNS[layout]
+  const naturalScale = viewportWidth > 0 ? Math.min(1, viewportWidth / design.width) : 1
+  const mode = naturalScale >= MIN_READABLE_SCALE ? 'fit' : 'scroll'
+  const scale = mode === 'fit' ? naturalScale : 1
+  const designHeight = design.markerHeight + design.trackHeight + design.markerHeight
+  const wasScrollable = timelineFit.value.mode === 'scroll'
+
+  timelineFit.value = {
+    layout,
+    mode,
+    scale,
+    designWidth: design.width,
+    designHeight,
+    designTrackHeight: design.trackHeight,
+    designMarkerHeight: design.markerHeight,
+    frameWidth: design.width * scale,
+    frameHeight: designHeight * scale,
+  }
+
+  if (mode === 'scroll' && !wasScrollable) timelineViewportEl.value.scrollLeft = 0
+}
+
 async function refreshLayout() {
+  await nextTick()
+  updateTimelineFit()
   await nextTick()
   recalculatePaths()
 }
@@ -146,7 +231,7 @@ async function playIntroAnimation() {
   if (!cards.length || !items.length) return
 
   gsapContext = gsap.context(() => {
-    if (prefersReducedMotion()) {
+    if (window.matchMedia('(max-width: 900px)').matches || prefersReducedMotion()) {
       gsap.set([...items, ...rings, ...markerTexts], { clearProps: 'all' })
       gsap.set(paths, { clearProps: 'strokeDasharray,strokeDashoffset' })
       return
@@ -200,7 +285,7 @@ let resizeObserver = null
 
 onMounted(async () => {
   await refreshLayout()
-  window.addEventListener('resize', recalculatePaths)
+  window.addEventListener('resize', refreshLayout)
 
   if (typeof IntersectionObserver !== 'undefined' && rootEl.value) {
     timelineObserver = new IntersectionObserver((entries) => {
@@ -212,7 +297,8 @@ onMounted(async () => {
   }
 
   if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(recalculatePaths)
+    resizeObserver = new ResizeObserver(() => refreshLayout())
+    resizeObserver.observe(timelineViewportEl.value)
     resizeObserver.observe(trackEl.value)
     cardEls.value.forEach((card) => card && resizeObserver.observe(card))
   }
@@ -221,7 +307,7 @@ onMounted(async () => {
 watch(sortedTimeline, refreshLayout, { deep: true })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', recalculatePaths)
+  window.removeEventListener('resize', refreshLayout)
   resizeObserver?.disconnect()
   timelineObserver?.disconnect()
   gsapContext?.revert()
@@ -229,15 +315,88 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="rootEl" class="company-timeline" aria-labelledby="company-timeline-title">
+  <section
+    ref="rootEl"
+    class="company-timeline"
+    :data-diagram-layout="timelineFit.layout"
+    :data-diagram-mode="timelineFit.mode"
+    :style="timelineRootStyle"
+    aria-labelledby="company-timeline-title"
+  >
     <header class="company-timeline-heading">
       <span class="kicker">COMPANY HISTORY</span>
       <h2 id="company-timeline-title">发展历程</h2>
       <p>从扎根武汉，到连接更广阔的能源网络。</p>
     </header>
 
-    <div ref="timelineViewportEl" class="company-timeline-viewport">
-      <div ref="trackEl" class="company-timeline-track">
+    <p
+      v-if="timelineFit.mode === 'scroll'"
+      id="company-timeline-scroll-hint"
+      class="company-timeline-scroll-hint"
+    >横向滚动查看完整发展历程</p>
+
+    <div class="company-timeline-mobile">
+    <ol class="company-timeline-mobile-list">
+      <li
+        v-for="(item, index) in sortedTimeline"
+        :key="`mobile-${item.id}`"
+        class="company-timeline-mobile-item"
+        :class="{ 'is-open': openTimelineId === item.id }"
+        :style="{ '--timeline-node-color': item.color }"
+      >
+        <button
+          :id="`company-timeline-trigger-${item.id}`"
+          class="company-timeline-mobile-trigger"
+          type="button"
+          :aria-expanded="openTimelineId === item.id"
+          :aria-controls="`company-timeline-panel-${item.id}`"
+          @click="toggleTimelineItem(item.id)"
+        >
+          <span class="company-timeline-mobile-year">{{ item.year }}</span>
+          <strong>{{ item.title }}</strong>
+          <span class="company-timeline-mobile-indicator" aria-hidden="true">{{ openTimelineId === item.id ? '−' : '+' }}</span>
+        </button>
+        <div
+          :id="`company-timeline-panel-${item.id}`"
+          class="company-timeline-mobile-panel"
+          role="region"
+          :aria-labelledby="`company-timeline-trigger-${item.id}`"
+          :hidden="openTimelineId !== item.id"
+          :inert="openTimelineId !== item.id || undefined"
+        >
+          <p>{{ item.description }}</p>
+          <span v-if="item.markerText">{{ item.markerText }}</span>
+        </div>
+      </li>
+    </ol>
+    </div>
+
+    <div
+      ref="timelineViewportEl"
+      class="company-timeline-viewport"
+      :aria-describedby="timelineFit.mode === 'scroll' ? 'company-timeline-scroll-hint' : undefined"
+    >
+      <div
+        class="company-timeline-fit-frame"
+        :style="{ width: `${timelineFit.frameWidth}px`, height: `${timelineFit.frameHeight}px` }"
+      >
+        <div
+          class="company-timeline-stage"
+          :style="{
+            width: `${timelineFit.designWidth}px`,
+            height: `${timelineFit.designHeight}px`,
+            transform: `scale(${timelineFit.scale})`,
+          }"
+        >
+          <div
+            ref="trackEl"
+            class="company-timeline-track"
+            :style="{
+              width: `${timelineFit.designWidth}px`,
+              height: `${timelineFit.designTrackHeight}px`,
+              top: `${timelineFit.designMarkerHeight}px`,
+            }"
+          >
         <svg
           class="company-timeline-svg"
           :viewBox="`0 0 ${svgSize.width || 1} ${svgSize.height || 1}`"
@@ -295,6 +454,8 @@ onBeforeUnmount(() => {
             </div>
           </li>
         </ol>
+          </div>
+        </div>
       </div>
     </div>
   </section>

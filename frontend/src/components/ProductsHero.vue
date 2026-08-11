@@ -23,7 +23,7 @@ function chooseScenario(key) {
     <div class="products-hero-backdrop" aria-hidden="true"></div>
     <div class="products-hero-grid" aria-hidden="true"></div>
     <div class="products-hero-copy">
-      <h1 id="products-hero-title">应用场景</h1>
+      <h2 id="products-hero-title">应用场景</h2>
     </div>
 
     <div class="products-hero-rail" aria-label="产品应用场景">
@@ -100,7 +100,8 @@ function chooseScenario(key) {
   text-align: center;
 }
 
-.products-hero-copy h1 {
+.products-hero-copy h1,
+.products-hero-copy h2 {
   margin: 0;
   font-size: clamp(52px, 4.6vw, 68px);
   font-weight: 700;
@@ -207,10 +208,24 @@ function chooseScenario(key) {
 .products-hero-entry-content,
 .products-hero-entry-arrow { position: relative; z-index: 2; transform: translateY(260px); transition: transform .72s var(--hh-ease-standard); }
 .products-hero-entry-content { display: flex; flex-direction: column; align-items: center; }
-.products-hero-entry p { max-width: 14em; max-height: 0; margin: 0; overflow: hidden; color: var(--hh-text-secondary); font-size: 12px; line-height: 1.7; opacity: 0; transition: max-height .42s var(--hh-ease-standard), margin .42s var(--hh-ease-standard), opacity .28s var(--hh-ease-standard); }
+.products-hero-entry p {
+  position: absolute;
+  top: calc(100% + 13px);
+  left: 50%;
+  width: min(14em, calc(100% - 20px));
+  max-width: 14em;
+  margin: 0;
+  overflow: visible;
+  color: var(--hh-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity .28s var(--hh-ease-standard), transform .42s var(--hh-ease-standard);
+}
 .products-hero-entry.is-active .products-hero-entry-mark { border-color: var(--hh-text-on-primary); color: var(--hh-text-on-primary); }
 .products-hero-entry:hover p,
-.products-hero-entry.is-active p { max-height: 120px; margin-top: 13px; color: var(--hh-text-on-primary); opacity: 1; transition-delay: .16s; }
+.products-hero-entry.is-active p { color: var(--hh-text-on-primary); opacity: 1; transform: translate(-50%, 0); transition-delay: .16s; }
 .products-hero-entry-arrow { position: absolute; right: 16px; top: 28px; color: var(--hh-blue-500); font-size: 20px; }
 .products-hero-entry.is-active .products-hero-entry-arrow { color: var(--hh-text-on-primary); }
 .products-hero-entry:hover .products-hero-entry-content,

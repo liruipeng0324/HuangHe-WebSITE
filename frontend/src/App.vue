@@ -16,6 +16,7 @@ const inquiryOpen = ref(false)
 const currentSlide = ref(0)
 const progressVersion = ref(0)
 const reducedMotion = prefersReducedMotion()
+const desktopScrollMedia = window.matchMedia('(min-width: 901px)')
 const slideDuration = 8000
 let heroCtx = null
 let timer = null
@@ -24,6 +25,10 @@ let wheelLocked = false
 let heroTimeline = null
 let branchWheelTimer = null
 let branchWheelLocked = false
+
+function usesDesktopScreenScroll() {
+  return desktopScrollMedia.matches
+}
 
 const heroSlides = [
   {
@@ -74,8 +79,8 @@ const heroSlides = [
 
 const activeSlide = () => heroSlides[currentSlide.value]
 const heroAssetOverrides = {
-  company: '/cable-assets/hero-grid.jpg',
-  products: '/cable-assets/hero-product-blue.png',
+  company: '/cable-assets/hero-transmission-smart-grid.png',
+  products: '/cable-assets/hero-power-hub-substation.png',
   market: '/cable-assets/hero-network.png',
   news: '/cable-assets/hero-cable-connect.png',
 }
@@ -163,6 +168,22 @@ function handleBranchWheel(event) {
   if (atDocumentBottom) currentIndex = slides.length - 1
 
   const direction = event.deltaY > 0 ? 1 : -1
+  const activeSlide = slides[currentIndex]
+  const boundaryTolerance = 8
+  if (activeSlide) {
+    const rect = activeSlide.getBoundingClientRect()
+    const slideTop = rect.top + window.scrollY
+    const slideBottom = rect.bottom + window.scrollY
+    const viewportTop = window.scrollY
+    const viewportBottom = viewportTop + window.innerHeight
+    const slideExceedsViewport = slideBottom - slideTop > window.innerHeight + boundaryTolerance
+    const hasRoomWithinSlide = direction > 0
+      ? viewportBottom < slideBottom - boundaryTolerance
+      : viewportTop > slideTop + boundaryTolerance
+
+    if (slideExceedsViewport && hasRoomWithinSlide) return
+  }
+
   const targetIndex = Math.min(slides.length - 1, Math.max(0, currentIndex + direction))
 
   if (targetIndex === currentIndex) return
@@ -189,8 +210,10 @@ onMounted(async () => {
       history.scrollRestoration = 'manual'
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
     }
-    document.documentElement.classList.add('branch-scroll-lock')
-    window.addEventListener('wheel', handleBranchWheel, { passive: false })
+    if (usesDesktopScreenScroll()) {
+      document.documentElement.classList.add('branch-scroll-lock')
+      window.addEventListener('wheel', handleBranchWheel, { passive: false })
+    }
     if (window.location.hash) {
       await nextTick()
       await Promise.allSettled([document.fonts?.ready])
@@ -202,9 +225,11 @@ onMounted(async () => {
   }
   history.scrollRestoration = 'manual'
   window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
-  document.documentElement.classList.add('home-scroll-lock')
-  document.querySelector('.home-main')?.style.setProperty('min-height', '500dvh')
-  window.addEventListener('wheel', handleHomeWheel, { passive: false })
+  if (usesDesktopScreenScroll()) {
+    document.documentElement.classList.add('home-scroll-lock')
+    document.querySelector('.home-main')?.style.setProperty('min-height', '500dvh')
+    window.addEventListener('wheel', handleHomeWheel, { passive: false })
+  }
   const homeRoot = document.querySelector('.home-main')
   heroCtx = createGsapContext(homeRoot, () => {
     scrollFadeInAll('.brand-stats, .product-system, .news-highlights, .home-contact-cta', homeRoot, { fromY: 18, stagger: 0.1 })

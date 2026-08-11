@@ -226,13 +226,21 @@ onMounted(() => {
   if (key === 'about' || key === 'products' || key === 'market' || key === 'honors' || key === 'contact') return
   const scope = document.querySelector('.internal-page')
   if (!scope) return
+  const internalImage = scope.querySelector('.internal-image')
+  const internalHero = scope.querySelector('.internal-hero')
+  const fadeTargets = scope.querySelectorAll('.internal-body h2, .internal-hero-copy h2')
+  if (!(internalImage && internalHero) && !fadeTargets.length) return
   ctx = createGsapContext(scope, () => {
-    gsap.fromTo('.internal-image', { backgroundPositionY: '0%' }, {
-      backgroundPositionY: '15%',
-      ease: 'none',
-      scrollTrigger: { trigger: '.internal-hero', start: 'top top', end: 'bottom top', scrub: 0.6 },
-    })
-    scrollFadeInAll('.internal-body h2, .internal-hero-copy h1', scope, { fromY: 18, stagger: 0.1, start: 'top 90%' })
+    if (internalImage && internalHero) {
+      gsap.fromTo(internalImage, { backgroundPositionY: '0%' }, {
+        backgroundPositionY: '15%',
+        ease: 'none',
+        scrollTrigger: { trigger: internalHero, start: 'top top', end: 'bottom top', scrub: 0.6 },
+      })
+    }
+    if (fadeTargets.length) {
+      scrollFadeInAll(fadeTargets, scope, { fromY: 18, stagger: 0.1, start: 'top 90%' })
+    }
   })
 })
 
@@ -259,7 +267,7 @@ onBeforeUnmount(() => {
             <span>{{ page.breadcrumb }}</span>
           </nav>
           <p class="kicker">{{ page.code }}</p>
-          <h1>{{ page.title }}<em>{{ page.highlight }}</em></h1>
+          <h2>{{ page.title }}<em>{{ page.highlight }}</em></h2>
           <p class="internal-english">{{ page.englishTitle }}</p>
           <p>{{ page.intro }}</p>
           <div class="internal-hero-meta">
@@ -371,9 +379,6 @@ onBeforeUnmount(() => {
             <button class="is-active" type="button" role="tab" aria-selected="true">
               <span aria-hidden="true">▤</span> 公司新闻
             </button>
-            <button type="button" role="tab" aria-selected="false">
-              <span aria-hidden="true">◌</span> 展会活动
-            </button>
           </div>
 
           <div class="news-archive-list">
@@ -409,7 +414,7 @@ onBeforeUnmount(() => {
             <div class="contact-page-heading">
               <div>
                 <p class="kicker">CONTACT US</p>
-                <h1 id="contact-title">联系我们</h1>
+                <h2 id="contact-title">联系我们</h2>
               </div>
             </div>
 
@@ -478,6 +483,9 @@ onBeforeUnmount(() => {
                 v-if="quickInquiryStatus.message"
                 class="contact-form-status contact-message-status"
                 :class="`is-${quickInquiryStatus.phase}`"
+                :role="quickInquiryStatus.phase === 'error' ? 'alert' : 'status'"
+                :aria-live="quickInquiryStatus.phase === 'error' ? 'assertive' : 'polite'"
+                aria-atomic="true"
               >
                 {{ quickInquiryStatus.message }}
               </p>
@@ -516,3 +524,30 @@ onBeforeUnmount(() => {
     <InquiryDrawer v-model:show="inquiryOpen" />
   </div>
 </template>
+
+<style scoped>
+.internal-hero-copy h2 {
+  margin: 24px 0 14px;
+  color: var(--hh-text-primary);
+  font-size: clamp(45px, 5.5vw, 82px);
+  line-height: 1.12;
+  letter-spacing: -0.08em;
+  font-weight: 700;
+}
+
+.internal-hero-copy h2 em {
+  color: var(--hh-blue-500);
+}
+
+.contact-page-heading h2 {
+  margin: 12px 0 0;
+  color: #0b2f4b;
+  font-size: clamp(42px, 4vw, 56px);
+  letter-spacing: -0.06em;
+  line-height: .98;
+}
+
+@media (max-width: 900px) {
+  .internal-hero-copy h2 { font-size: 46px; }
+}
+</style>

@@ -165,11 +165,138 @@ import productionCapacityData from '../data/productionCapacityData.js'
     max-width: 520px;
     text-align: left;
   }
+
+  .production-capacity-table-wrap {
+    overflow: visible;
+    overflow-x: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .production-capacity-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 14px;
+  }
+
+  .production-capacity-table caption.sr-only {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .production-capacity-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    border: 0;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .production-capacity-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .production-capacity-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      'number product product product'
+      'output output capacity capacity';
+    gap: 9px 12px;
+    padding: 12px;
+    border: 1px solid rgba(22, 135, 217, .18);
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .production-capacity-table tbody tr:nth-child(even),
+  .production-capacity-table tbody tr:hover {
+    background: #fff;
+  }
+
+  .production-capacity-table tbody th,
+  .production-capacity-table tbody td {
+    border: 0;
+    padding: 0;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .production-capacity-table tbody td:nth-child(1) {
+    grid-area: number;
+    align-self: baseline;
+    color: #1687d9;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .production-capacity-table tbody th:nth-child(2) {
+    grid-area: product;
+    min-width: 0;
+    color: #254d69;
+    font-size: 14px;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .production-capacity-table tbody td:nth-child(3),
+  .production-capacity-table tbody td:nth-child(4) {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    color: #42647c;
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+
+  .production-capacity-table tbody td:nth-child(3) {
+    grid-area: output;
+  }
+
+  .production-capacity-table tbody td:nth-child(4) {
+    grid-area: capacity;
+  }
+
+  .production-capacity-table tbody td:nth-child(3)::before {
+    content: '年生产量';
+  }
+
+  .production-capacity-table tbody td:nth-child(4)::before {
+    content: '年产能（万元）';
+  }
+
+  .production-capacity-table tbody td:nth-child(3)::before,
+  .production-capacity-table tbody td:nth-child(4)::before {
+    color: #7890a2;
+    font-size: 11px;
+    font-weight: 500;
+  }
 }
 
 @media (max-width: 760px) {
   .production-capacity-table {
-    min-width: 760px;
+    min-width: 0;
   }
 }
 </style>

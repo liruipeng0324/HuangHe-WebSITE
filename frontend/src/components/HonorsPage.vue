@@ -10,12 +10,14 @@ const carouselStage = ref(null)
 const activeIndex = ref(0)
 const technologyStage = ref(null)
 const activeTechnologyIndex = ref(0)
+const mobileGalleryMode = ref(window.matchMedia('(max-width: 900px)').matches)
 const reducedMotion = prefersReducedMotion()
 let ctx
 let carouselTimeline
 let technologyTimeline
 let stageResizeObserver
 let technologyResizeObserver
+let mobileGalleryMedia
 
 const filteredHonors = computed(() => honorGallery)
 
@@ -47,6 +49,11 @@ function layoutStage({ instant = false, intro = false } = {}) {
   if (!carouselStage.value) return
   carouselTimeline?.kill()
   const items = carouselStage.value.querySelectorAll('[data-honor-index]')
+
+  if (mobileGalleryMode.value) {
+    items.forEach((item) => gsap.set(item, { clearProps: 'transform,opacity,visibility,zIndex,pointerEvents' }))
+    return
+  }
 
   if (instant || reducedMotion) {
     items.forEach((item) => {
@@ -104,6 +111,11 @@ function layoutTechnologyStage({ instant = false } = {}) {
   technologyTimeline?.kill()
   const items = technologyStage.value.querySelectorAll('[data-technology-index]')
 
+  if (mobileGalleryMode.value) {
+    items.forEach((item) => gsap.set(item, { clearProps: 'transform,opacity,visibility,zIndex,pointerEvents' }))
+    return
+  }
+
   if (instant || reducedMotion) {
     items.forEach((item) => {
       gsap.set(item, { ...technologyTargetFor(Number(item.dataset.technologyIndex)), xPercent: -50 })
@@ -133,7 +145,18 @@ function stepTechnology(direction) {
   selectTechnology((activeTechnologyIndex.value + direction + length) % length)
 }
 
+function syncMobileGalleryMode(event) {
+  mobileGalleryMode.value = event.matches
+  nextTick(() => {
+    layoutStage({ instant: true })
+    layoutTechnologyStage({ instant: true })
+  })
+}
+
 onMounted(() => {
+  mobileGalleryMedia = window.matchMedia('(max-width: 900px)')
+  mobileGalleryMode.value = mobileGalleryMedia.matches
+  mobileGalleryMedia.addEventListener('change', syncMobileGalleryMode)
   nextTick(() => layoutStage({ instant: true }))
   nextTick(() => layoutTechnologyStage({ instant: true }))
 
@@ -172,6 +195,7 @@ onBeforeUnmount(() => {
   technologyTimeline?.kill()
   stageResizeObserver?.disconnect()
   technologyResizeObserver?.disconnect()
+  mobileGalleryMedia?.removeEventListener('change', syncMobileGalleryMode)
   ctx?.revert()
 })
 </script>
@@ -185,12 +209,13 @@ onBeforeUnmount(() => {
     >
       <div class="honors-shell honors-gallery-shell">
         <header class="honors-gallery-heading" data-honors-reveal>
-          <h1 id="honors-qualifications-title">资质及荣誉</h1>
+          <h2 id="honors-qualifications-title">资质及荣誉</h2>
         </header>
 
         <div
           ref="carouselStage"
           class="honors-stage"
+          role="region"
           tabindex="0"
           aria-roledescription="轮播图"
           aria-label="资质及荣誉展台"
@@ -208,6 +233,9 @@ onBeforeUnmount(() => {
             :style="{ '--honor-ratio': item.ratio }"
             :data-honor-index="index"
             :aria-label="stagePosition(index) === 'active' ? `${item.title}，当前展品` : `切换到${item.title}`"
+            :aria-hidden="!mobileGalleryMode && stagePosition(index) !== 'active' ? 'true' : undefined"
+            :inert="!mobileGalleryMode && stagePosition(index) !== 'active' || undefined"
+            :tabindex="mobileGalleryMode || stagePosition(index) === 'active' ? 0 : -1"
             :aria-current="stagePosition(index) === 'active' ? 'true' : undefined"
             :aria-posinset="index + 1"
             :aria-setsize="filteredHonors.length"
@@ -220,7 +248,7 @@ onBeforeUnmount(() => {
                 :loading="stagePosition(index) === 'active' ? 'eager' : 'lazy'"
               />
             </span>
-            <strong class="honors-stage-name" :aria-hidden="stagePosition(index) !== 'active'">
+            <strong class="honors-stage-name" :aria-hidden="!mobileGalleryMode && stagePosition(index) !== 'active'">
               {{ item.title }}
             </strong>
           </button>
@@ -250,6 +278,7 @@ onBeforeUnmount(() => {
         <div
           ref="technologyStage"
           class="honors-stage honors-technology-stage"
+          role="region"
           tabindex="0"
           aria-roledescription="轮播图"
           aria-label="技术实力展台"
@@ -267,6 +296,9 @@ onBeforeUnmount(() => {
             :style="{ '--honor-ratio': item.ratio }"
             :data-technology-index="index"
             :aria-label="technologyStagePosition(index) === 'active' ? `${item.title}，当前展品` : `切换到${item.title}`"
+            :aria-hidden="!mobileGalleryMode && technologyStagePosition(index) !== 'active' ? 'true' : undefined"
+            :inert="!mobileGalleryMode && technologyStagePosition(index) !== 'active' || undefined"
+            :tabindex="mobileGalleryMode || technologyStagePosition(index) === 'active' ? 0 : -1"
             :aria-current="technologyStagePosition(index) === 'active' ? 'true' : undefined"
             :aria-posinset="index + 1"
             :aria-setsize="technologyGallery.length"
@@ -279,7 +311,7 @@ onBeforeUnmount(() => {
                 :loading="technologyStagePosition(index) === 'active' ? 'eager' : 'lazy'"
               />
             </span>
-            <strong class="honors-stage-name" :aria-hidden="technologyStagePosition(index) !== 'active'">
+            <strong class="honors-stage-name" :aria-hidden="!mobileGalleryMode && technologyStagePosition(index) !== 'active'">
               {{ item.title }}
             </strong>
           </button>
@@ -373,6 +405,7 @@ onBeforeUnmount(() => {
 }
 
 .honors-gallery-heading h1,
+.honors-gallery-heading h2,
 .honors-technology-heading h2 {
   margin: 0;
   font-size: clamp(36px, 4vw, 56px);
@@ -704,6 +737,12 @@ onBeforeUnmount(() => {
   .honors-stage-arrow--next { right: 0; }
   .honors-stage-platform { right: 4%; bottom: 24px; left: 4%; }
   .honors-screen--technology { padding-top: 94px; }
+}
+
+@media (max-width: 900px) {
+  .honors-stage-arrow {
+    display: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,3805 @@
+﻿diff --git a/frontend/src/components/AboutPage.vue b/frontend/src/components/AboutPage.vue
+index 8d00213..a52f553 100644
+--- a/frontend/src/components/AboutPage.vue
++++ b/frontend/src/components/AboutPage.vue
+@@ -1,83 +1,178 @@
+ <script setup>
+ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+-import { createGsapContext, gsap, scrollFadeInAll } from '../animations/gsap.js'
++import { createGsapContext, gsap, prefersReducedMotion, scrollFadeInAll } from '../animations/gsap.js'
+ import CompanyTimeline from './CompanyTimeline.vue'
+ import OrganizationChart from './OrganizationChart.vue'
+ import ProductionCapacity from './ProductionCapacity.vue'
+ import ProductionEquipment from './ProductionEquipment.vue'
+ import testingEquipmentData from '../data/testingEquipmentData.js'
+ 
+ const rootEl = ref(null)
++const profileExpanded = ref(false)
++const isMobileViewport = ref(window.matchMedia('(max-width: 900px)').matches)
+ let ctx = null
++let mobileAboutMedia = null
++let sectionObserver = null
++
++const sectionNavigation = [
++  { id: 'intro', href: '#intro', label: '企业简介' },
++  { id: 'history', href: '#history', label: '发展历程' },
++  { id: 'organization', href: '#organization', label: '组织机构' },
++  { id: 'capacity', href: '#capacity', label: '生产能力' },
++  { id: 'equipment', href: '#equipment', label: '生产设备' },
++  { id: 'testing', href: '#testing', label: '检测设备' },
++]
++const sectionIds = new Set(sectionNavigation.map((item) => item.id))
++
++function sectionIdFromHash() {
++  const id = decodeURIComponent(window.location.hash.slice(1))
++  return sectionIds.has(id) ? id : null
++}
++
++const activeSectionId = ref(sectionIdFromHash() || 'intro')
+ 
+ const profileParagraphs = [
+   '武汉市黄鹤电线电缆一厂有限公司（简称“黄鹤线缆”）地处九省通衢湖北省武汉市，始创于1999年，专业从事电线电缆的研发、生产与销售。公司占地面积3.3万平方米，拥有员工120余人，注册资金2亿元，总资产3亿元，年产销规模可达10亿元，制造车间、生产线设备、检验测试设备均达国内先进水平。',
+   '公司产品销售网络遍布全国，并先后出口马来西亚、新加坡、越南等国家，能够生产35kV及以下交联聚乙烯绝缘电力电缆，低烟无卤、低烟低卤、阻燃、耐火系列的电力电缆、控制电缆及消防应急照明用电缆，高低压架空绝缘导线系列、裸导线、布电线、预制分支线电缆、矿物绝缘电缆、光伏电缆等多种产品。',
+   '公司不断加强新产品研发和技术支持能力，持续推进产品创新升级，并积极引入新技术和新产品。近两年连续引进高效、节能、环保的自动化线缆装备，为进一步满足客户需求和拓展新市场提供了可靠保障。',
+   '“黄鹤人”牌先后荣获国家免检、湖北名牌产品、湖北省著名商标、武汉名牌产品、武汉制造业百强等多项荣誉，并参与城农网改造、水利电力、高速公路、机场、铁路、冶金、石化、轻轨、地铁、隧道、房地产及大专院校等重点工程项目建设。',
+ ]
+ 
+ const qualitySteps = [
+   '原材料确认',
+   '生产过程检查',
+   '成品质量检验',
+   '交付信息确认',
+ ]
+ 
++function syncMobileViewport(event) {
++  isMobileViewport.value = event.matches
++}
++
++function syncActiveSectionFromHash() {
++  const id = sectionIdFromHash()
++  if (id) activeSectionId.value = id
++}
++
++function handleSectionNavigation(event, item) {
++  const targetSection = document.getElementById(item.id)
++  if (!targetSection) return
++
++  event.preventDefault()
++  activeSectionId.value = item.id
++  window.history.pushState(null, '', item.href)
++  targetSection.scrollIntoView({
++    block: 'start',
++    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
++  })
++}
++
+ onMounted(async () => {
++  mobileAboutMedia = window.matchMedia('(max-width: 900px)')
++  isMobileViewport.value = mobileAboutMedia.matches
++  mobileAboutMedia.addEventListener('change', syncMobileViewport)
++  window.addEventListener('hashchange', syncActiveSectionFromHash)
++
+   ctx = createGsapContext(rootEl.value, () => {
+     scrollFadeInAll(
+       '.about-editorial-section [data-about-reveal]',
+       rootEl.value,
+       { fromY: 16, stagger: 0.08, start: 'top 88%' },
+     )
+   })
+ 
++  await nextTick()
++  const sections = sectionNavigation
++    .map((item) => document.getElementById(item.id))
++    .filter(Boolean)
++
++  if (typeof IntersectionObserver !== 'undefined') {
++    sectionObserver = new IntersectionObserver((entries) => {
++      const visibleSections = entries
++        .filter((entry) => entry.isIntersecting)
++        .sort((first, second) => first.boundingClientRect.top - second.boundingClientRect.top)
++
++      if (visibleSections.length) activeSectionId.value = visibleSections[0].target.id
++    }, {
++      rootMargin: '-116px 0px -62% 0px',
++      threshold: [0, 0.15, 0.5],
++    })
++    sections.forEach((section) => sectionObserver.observe(section))
++  }
++
+   if (window.location.hash) {
+-    await nextTick()
+     await Promise.allSettled([
+       document.fonts?.ready,
+     ])
+     window.requestAnimationFrame(() => {
+       window.requestAnimationFrame(() => {
+-      const targetSection = document.querySelector(window.location.hash)
+-      if (targetSection) {
+-        gsap.set(targetSection.querySelectorAll('[data-about-reveal]'), { opacity: 1, y: 0 })
+-        targetSection.scrollIntoView({ block: 'start' })
+-      }
+-    })
++        const targetSection = document.getElementById(sectionIdFromHash())
++        if (targetSection) {
++          gsap.set(targetSection.querySelectorAll('[data-about-reveal]'), { opacity: 1, y: 0 })
++          targetSection.scrollIntoView({ block: 'start' })
++        }
++      })
+     })
+   }
+ })
+ 
+ onBeforeUnmount(() => {
+   ctx?.revert()
++  sectionObserver?.disconnect()
++  mobileAboutMedia?.removeEventListener('change', syncMobileViewport)
++  window.removeEventListener('hashchange', syncActiveSectionFromHash)
+ })
+ </script>
+ 
+ <template>
+   <div ref="rootEl" class="about-editorial">
++    <nav class="about-mobile-section-index" aria-label="关于我们章节">
++      <div class="about-mobile-section-index-track">
++        <a
++          v-for="item in sectionNavigation"
++          :key="item.id"
++          :href="item.href"
++          :aria-current="activeSectionId === item.id ? 'location' : undefined"
++          @click="handleSectionNavigation($event, item)"
++        >{{ item.label }}</a>
++      </div>
++    </nav>
++
+     <section id="intro" class="about-editorial-section about-editorial-intro section-pad">
+       <div class="about-editorial-intro-layout">
+         <div class="about-editorial-intro-copy">
+           <div class="about-editorial-section-label" data-about-reveal>
+             <span>COMPANY PROFILE</span>
+             <b>企业简介</b>
+           </div>
+           <div class="about-editorial-intro-body" data-about-reveal>
+-            <p v-for="paragraph in profileParagraphs" :key="paragraph">{{ paragraph }}</p>
++            <p>{{ profileParagraphs[0] }}</p>
++            <div
++              id="about-profile-details"
++              class="about-profile-details"
++              :hidden="isMobileViewport && !profileExpanded"
++            >
++              <p v-for="paragraph in profileParagraphs.slice(1)" :key="paragraph">{{ paragraph }}</p>
++            </div>
++            <button
++              class="about-profile-toggle"
++              type="button"
++              aria-controls="about-profile-details"
++              :aria-expanded="profileExpanded"
++              @click="profileExpanded = !profileExpanded"
++            >{{ profileExpanded ? '鏀惰捣浼佷笟绠€浠媊' : '闃呰瀹屾暣浼佷笟绠€浠媊' }}</button>
+           </div>
+         </div>
+ 
+         <figure class="about-editorial-intro-video" data-about-reveal>
+-          <img src="/cable-assets/factory.jpg" alt="黄鹤电缆武汉东西湖生产基地">
++          <img src="/cable-assets/factory.jpg" alt="黄鹤电缆武汉东西湖生产基地" loading="lazy" decoding="async">
+           <div class="about-editorial-intro-video-overlay">
+             <span>HUANGHE CABLE</span>
+             <strong>武汉东西湖生产基地</strong>
+           </div>
+         </figure>
+       </div>
+     </section>
+ 
+     <section id="history" class="about-editorial-section about-editorial-history section-pad">
+       <CompanyTimeline />
+@@ -93,21 +188,20 @@ onBeforeUnmount(() => {
+ 
+     <section id="equipment" class="about-editorial-section about-editorial-equipment section-pad">
+       <ProductionEquipment />
+     </section>
+ 
+     <section id="testing" class="about-editorial-section about-editorial-testing about-editorial-equipment section-pad">
+       <ProductionEquipment
+         :items="testingEquipmentData"
+         eyebrow="QUALITY TESTING"
+         title="检测设备"
+-        description="从局放、耐压到材料性能测试，检测设备为每一段电缆建立可追溯的质量依据。"
+       />
+       <div class="about-editorial-testing-media" data-about-reveal style="display: none;">
+         <img src="/cable-assets/cable-hero-refined.png" alt="电缆产品质量与应用展示" loading="lazy">
+       </div>
+       <div class="about-editorial-testing-copy" style="display: none;">
+         <div class="about-editorial-section-label" data-about-reveal>
+           <span>QUALITY TESTING</span>
+           <b>检测设备</b>
+         </div>
+         <h2 data-about-reveal>质量管理贯穿制造过程</h2>
+diff --git a/frontend/src/components/CompanyTimeline.vue b/frontend/src/components/CompanyTimeline.vue
+index 646656f..42c088c 100644
+--- a/frontend/src/components/CompanyTimeline.vue
++++ b/frontend/src/components/CompanyTimeline.vue
+@@ -11,20 +11,73 @@ const itemEls = ref([])
+ const markerRingEls = ref([])
+ const markerTextEls = ref([])
+ const segmentEls = ref([])
+ const glowSegmentEls = ref([])
+ const segments = ref([])
+ const svgSize = ref({ width: 0, height: 0 })
+ let gsapContext = null
+ let timelineObserver = null
+ 
+ const sortedTimeline = computed(() => [...timelineData].sort((a, b) => a.sort_order - b.sort_order))
++const openTimelineId = ref(sortedTimeline.value[0]?.id || null)
++
++function toggleTimelineItem(itemId) {
++  openTimelineId.value = openTimelineId.value === itemId ? null : itemId
++}
++
++const MIN_READABLE_SCALE = 0.7
++const TIMELINE_DESIGNS = Object.freeze({
++  wide: Object.freeze({
++    width: 1548,
++    cardWidth: 220,
++    cardHeight: 180,
++    horizontalStep: 166,
++    upperY: 10,
++    lowerY: 118,
++    trackHeight: 320,
++    markerHeight: 104,
++  }),
++  compact: Object.freeze({
++    width: 1220,
++    cardWidth: 180,
++    cardHeight: 156,
++    horizontalStep: 130,
++    upperY: 10,
++    lowerY: 104,
++    trackHeight: 280,
++    markerHeight: 104,
++  }),
++})
++
++const timelineFit = ref({
++  layout: 'wide',
++  mode: 'fit',
++  scale: 1,
++  designWidth: TIMELINE_DESIGNS.wide.width,
++  designHeight: TIMELINE_DESIGNS.wide.markerHeight + TIMELINE_DESIGNS.wide.trackHeight + TIMELINE_DESIGNS.wide.markerHeight,
++  designTrackHeight: TIMELINE_DESIGNS.wide.trackHeight,
++  designMarkerHeight: TIMELINE_DESIGNS.wide.markerHeight,
++  frameWidth: TIMELINE_DESIGNS.wide.width,
++  frameHeight: TIMELINE_DESIGNS.wide.markerHeight + TIMELINE_DESIGNS.wide.trackHeight + TIMELINE_DESIGNS.wide.markerHeight,
++})
++
++const timelineDesign = computed(() => TIMELINE_DESIGNS[timelineFit.value.layout])
++const timelineRootStyle = computed(() => ({
++  '--timeline-card-width': `${timelineDesign.value.cardWidth}px`,
++  '--timeline-card-height': `${timelineDesign.value.cardHeight}px`,
++  '--timeline-horizontal-step': `${timelineDesign.value.horizontalStep}px`,
++  '--timeline-list-width': `${timelineDesign.value.width}px`,
++  '--timeline-upper-y': `${timelineDesign.value.upperY}px`,
++  '--timeline-lower-y': `${timelineDesign.value.lowerY}px`,
++  '--timeline-track-height': `${timelineDesign.value.trackHeight}px`,
++  '--timeline-marker-height': `${timelineDesign.value.markerHeight}px`,
++}))
+ 
+ function setCardRef(element, index) {
+   if (element) cardEls.value[index] = element
+ }
+ 
+ function setItemRef(element, index) {
+   if (element) itemEls.value[index] = element
+ }
+ 
+ function setMarkerRef(element, index, type) {
+@@ -32,128 +85,160 @@ function setMarkerRef(element, index, type) {
+   if (type === 'ring') markerRingEls.value[index] = element
+   if (type === 'text') markerTextEls.value[index] = element
+ }
+ 
+ function setSegmentRef(element, index, type) {
+   if (!element) return
+   if (type === 'glow') glowSegmentEls.value[index] = element
+   if (type === 'line') segmentEls.value[index] = element
+ }
+ 
+-function cardRectInTrack(card, rootRect) {
++function cardRectInTrack(card, rootRect, scale = 1) {
+   const rect = card.getBoundingClientRect()
++  const normalizedScale = Math.max(scale || 1, Number.EPSILON)
+   return {
+-    left: rect.left - rootRect.left,
+-    right: rect.right - rootRect.left,
+-    top: rect.top - rootRect.top,
+-    bottom: rect.bottom - rootRect.top,
+-    width: rect.width,
+-    height: rect.height,
++    left: (rect.left - rootRect.left) / normalizedScale,
++    right: (rect.right - rootRect.left) / normalizedScale,
++    top: (rect.top - rootRect.top) / normalizedScale,
++    bottom: (rect.bottom - rootRect.top) / normalizedScale,
++    width: rect.width / normalizedScale,
++    height: rect.height / normalizedScale,
+   }
+ }
+ 
+-function innerHexPath(card, index, rootRect) {
+-  const rect = cardRectInTrack(card, rootRect)
++function innerHexPath(card, index, rootRect, scale) {
++  const rect = cardRectInTrack(card, rootRect, scale)
+   const leftMidY = rect.top + rect.height / 2
+   const rightMidY = leftMidY
+   const leftCornerX = rect.left + rect.width * 0.25
+   const rightCornerX = rect.left + rect.width * 0.75
+   const edgeY = index % 2 === 0 ? rect.bottom : rect.top
+ 
+   return `M ${rect.left} ${leftMidY} L ${leftCornerX} ${edgeY} L ${rightCornerX} ${edgeY} L ${rect.right} ${rightMidY}`
+ }
+ 
+-function sidePoint(card, index, side, y, rootRect) {
+-  const rect = cardRectInTrack(card, rootRect)
++function sidePoint(card, index, side, y, rootRect, scale) {
++  const rect = cardRectInTrack(card, rootRect, scale)
+   const middleY = rect.top + rect.height / 2
+   const isTop = index % 2 === 0
+   const progress = isTop
+     ? (y - middleY) / (rect.bottom - middleY)
+     : (middleY - y) / (middleY - rect.top)
+   const inset = rect.width * 0.25 * Math.max(0, Math.min(1, progress))
+   return {
+     x: side === 'right' ? rect.right - inset : rect.left + inset,
+     y,
+   }
+ }
+ 
+-function connectionY(card, nextCard, index, rootRect) {
+-  const current = cardRectInTrack(card, rootRect)
+-  const next = cardRectInTrack(nextCard, rootRect)
++function connectionY(card, nextCard, index, rootRect, scale) {
++  const current = cardRectInTrack(card, rootRect, scale)
++  const next = cardRectInTrack(nextCard, rootRect, scale)
+   const currentMiddle = current.top + current.height / 2
+   const nextMiddle = next.top + next.height / 2
+   const start = index % 2 === 0
+     ? Math.max(currentMiddle, next.top)
+     : Math.max(current.top, nextMiddle)
+   const end = index % 2 === 0
+     ? Math.min(current.bottom, nextMiddle)
+     : Math.min(currentMiddle, next.bottom)
+   return (start + end) / 2
+ }
+ 
+ function recalculatePaths() {
+   if (!trackEl.value) return
+ 
+   const rootRect = trackEl.value.getBoundingClientRect()
+-  const width = trackEl.value.clientWidth
+-  const height = trackEl.value.clientHeight
++  const scale = timelineFit.value.scale || 1
++  const width = timelineFit.value.designWidth || trackEl.value.clientWidth
++  const height = timelineFit.value.designTrackHeight || trackEl.value.clientHeight
+   svgSize.value = { width, height }
+ 
+   const cards = cardEls.value
+     .slice(0, sortedTimeline.value.length)
+     .filter(Boolean)
+ 
+   segments.value = cards.flatMap((card, index) => {
+     const item = sortedTimeline.value[index]
+     const result = [{
+       id: `${item.id}-inner-edge`,
+       color: item.color,
+-      path: innerHexPath(card, index, rootRect),
++      path: innerHexPath(card, index, rootRect, scale),
+     }]
+ 
+     const nextCard = cards[index + 1]
+     if (nextCard) {
+-      const y = connectionY(card, nextCard, index, rootRect)
+-      const currentEdge = sidePoint(card, index, 'right', y, rootRect)
+-      const nextEdge = sidePoint(nextCard, index + 1, 'left', y, rootRect)
++      const y = connectionY(card, nextCard, index, rootRect, scale)
++      const currentEdge = sidePoint(card, index, 'right', y, rootRect, scale)
++      const nextEdge = sidePoint(nextCard, index + 1, 'left', y, rootRect, scale)
+       result.push({
+         id: `${item.id}-${sortedTimeline.value[index + 1].id}-gap`,
+         color: item.color,
+         path: `M ${currentEdge.x} ${currentEdge.y} L ${nextEdge.x} ${nextEdge.y}`,
+       })
+     }
+ 
+     return result
+   })
+ }
+ 
++function updateTimelineFit() {
++  if (!timelineViewportEl.value) return
++
++  const measuredWidth = timelineViewportEl.value.clientWidth
++  const viewportWidth = Math.min(measuredWidth, timelineViewportEl.value.getBoundingClientRect().width)
++  const layout = viewportWidth > 760 && viewportWidth <= 1100 ? 'compact' : 'wide'
++  const design = TIMELINE_DESIGNS[layout]
++  const naturalScale = viewportWidth > 0 ? Math.min(1, viewportWidth / design.width) : 1
++  const mode = naturalScale >= MIN_READABLE_SCALE ? 'fit' : 'scroll'
++  const scale = mode === 'fit' ? naturalScale : 1
++  const designHeight = design.markerHeight + design.trackHeight + design.markerHeight
++  const wasScrollable = timelineFit.value.mode === 'scroll'
++
++  timelineFit.value = {
++    layout,
++    mode,
++    scale,
++    designWidth: design.width,
++    designHeight,
++    designTrackHeight: design.trackHeight,
++    designMarkerHeight: design.markerHeight,
++    frameWidth: design.width * scale,
++    frameHeight: designHeight * scale,
++  }
++
++  if (mode === 'scroll' && !wasScrollable) timelineViewportEl.value.scrollLeft = 0
++}
++
+ async function refreshLayout() {
++  await nextTick()
++  updateTimelineFit()
+   await nextTick()
+   recalculatePaths()
+ }
+ 
+ async function playIntroAnimation() {
+   await nextTick()
+ 
+   gsapContext?.revert()
+   gsapContext = null
+ 
+   const cards = cardEls.value.filter(Boolean)
+   const items = itemEls.value.filter(Boolean)
+   const rings = markerRingEls.value.filter(Boolean)
+   const markerTexts = markerTextEls.value.filter(Boolean)
+   const paths = [...glowSegmentEls.value, ...segmentEls.value].filter(Boolean)
+ 
+   if (!cards.length || !items.length) return
+ 
+   gsapContext = gsap.context(() => {
+-    if (prefersReducedMotion()) {
++    if (window.matchMedia('(max-width: 900px)').matches || prefersReducedMotion()) {
+       gsap.set([...items, ...rings, ...markerTexts], { clearProps: 'all' })
+       gsap.set(paths, { clearProps: 'strokeDasharray,strokeDashoffset' })
+       return
+     }
+ 
+     const pathLengths = paths.map((path) => {
+       const length = path.getTotalLength()
+       gsap.set(path, { strokeDasharray: length, strokeDashoffset: length })
+       return length
+     })
+@@ -193,58 +278,132 @@ async function playIntroAnimation() {
+ 
+     // Keep the computed lengths referenced so the path setup remains explicit.
+     void pathLengths
+   }, rootEl.value)
+ }
+ 
+ let resizeObserver = null
+ 
+ onMounted(async () => {
+   await refreshLayout()
+-  window.addEventListener('resize', recalculatePaths)
++  window.addEventListener('resize', refreshLayout)
+ 
+   if (typeof IntersectionObserver !== 'undefined' && rootEl.value) {
+     timelineObserver = new IntersectionObserver((entries) => {
+       if (entries.some((entry) => entry.isIntersecting)) playIntroAnimation()
+     }, { threshold: 0.4 })
+     timelineObserver.observe(rootEl.value)
+   } else {
+     await playIntroAnimation()
+   }
+ 
+   if (typeof ResizeObserver !== 'undefined') {
+-    resizeObserver = new ResizeObserver(recalculatePaths)
++    resizeObserver = new ResizeObserver(() => refreshLayout())
++    resizeObserver.observe(timelineViewportEl.value)
+     resizeObserver.observe(trackEl.value)
+     cardEls.value.forEach((card) => card && resizeObserver.observe(card))
+   }
+ })
+ 
+ watch(sortedTimeline, refreshLayout, { deep: true })
+ 
+ onBeforeUnmount(() => {
+-  window.removeEventListener('resize', recalculatePaths)
++  window.removeEventListener('resize', refreshLayout)
+   resizeObserver?.disconnect()
+   timelineObserver?.disconnect()
+   gsapContext?.revert()
+ })
+ </script>
+ 
+ <template>
+-  <section ref="rootEl" class="company-timeline" aria-labelledby="company-timeline-title">
++  <section
++    ref="rootEl"
++    class="company-timeline"
++    :data-diagram-layout="timelineFit.layout"
++    :data-diagram-mode="timelineFit.mode"
++    :style="timelineRootStyle"
++    aria-labelledby="company-timeline-title"
++  >
+     <header class="company-timeline-heading">
+       <span class="kicker">COMPANY HISTORY</span>
+       <h2 id="company-timeline-title">发展历程</h2>
+       <p>从扎根武汉，到连接更广阔的能源网络。</p>
+     </header>
+ 
+-    <div ref="timelineViewportEl" class="company-timeline-viewport">
+-      <div ref="trackEl" class="company-timeline-track">
++    <p
++      v-if="timelineFit.mode === 'scroll'"
++      id="company-timeline-scroll-hint"
++      class="company-timeline-scroll-hint"
++    >横向滚动查看完整发展历程</p>
++
++    <div class="company-timeline-mobile">
++    <ol class="company-timeline-mobile-list">
++      <li
++        v-for="(item, index) in sortedTimeline"
++        :key="`mobile-${item.id}`"
++        class="company-timeline-mobile-item"
++        :class="{ 'is-open': openTimelineId === item.id }"
++        :style="{ '--timeline-node-color': item.color }"
++      >
++        <button
++          :id="`company-timeline-trigger-${item.id}`"
++          class="company-timeline-mobile-trigger"
++          type="button"
++          :aria-expanded="openTimelineId === item.id"
++          :aria-controls="`company-timeline-panel-${item.id}`"
++          @click="toggleTimelineItem(item.id)"
++        >
++          <span class="company-timeline-mobile-year">{{ item.year }}</span>
++          <strong>{{ item.title }}</strong>
++          <span class="company-timeline-mobile-indicator" aria-hidden="true">{{ openTimelineId === item.id ? '−' : '+' }}</span>
++        </button>
++        <div
++          :id="`company-timeline-panel-${item.id}`"
++          class="company-timeline-mobile-panel"
++          role="region"
++          :aria-labelledby="`company-timeline-trigger-${item.id}`"
++          :hidden="openTimelineId !== item.id"
++          :inert="openTimelineId !== item.id || undefined"
++        >
++          <p>{{ item.description }}</p>
++          <span v-if="item.markerText">{{ item.markerText }}</span>
++        </div>
++      </li>
++    </ol>
++    </div>
++
++    <div
++      ref="timelineViewportEl"
++      class="company-timeline-viewport"
++      :aria-describedby="timelineFit.mode === 'scroll' ? 'company-timeline-scroll-hint' : undefined"
++    >
++      <div
++        class="company-timeline-fit-frame"
++        :style="{ width: `${timelineFit.frameWidth}px`, height: `${timelineFit.frameHeight}px` }"
++      >
++        <div
++          class="company-timeline-stage"
++          :style="{
++            width: `${timelineFit.designWidth}px`,
++            height: `${timelineFit.designHeight}px`,
++            transform: `scale(${timelineFit.scale})`,
++          }"
++        >
++          <div
++            ref="trackEl"
++            class="company-timeline-track"
++            :style="{
++              width: `${timelineFit.designWidth}px`,
++              height: `${timelineFit.designTrackHeight}px`,
++              top: `${timelineFit.designMarkerHeight}px`,
++            }"
++          >
+         <svg
+           class="company-timeline-svg"
+           :viewBox="`0 0 ${svgSize.width || 1} ${svgSize.height || 1}`"
+           preserveAspectRatio="none"
+           aria-hidden="true"
+           focusable="false"
+         >
+           <path
+             v-for="segment in segments"
+             :key="segment.id"
+@@ -288,14 +447,16 @@ onBeforeUnmount(() => {
+                 class="company-timeline-marker-text"
+               >{{ item.markerText }}</span>
+               <span
+                 :ref="(element) => setMarkerRef(element, index, 'ring')"
+                 class="company-timeline-marker-ring"
+               ></span>
+               <span class="company-timeline-marker-connector"></span>
+             </div>
+           </li>
+         </ol>
++          </div>
++        </div>
+       </div>
+     </div>
+   </section>
+ </template>
+diff --git a/frontend/src/components/OrganizationChart.vue b/frontend/src/components/OrganizationChart.vue
+index cd8b03f..5bac53e 100644
+--- a/frontend/src/components/OrganizationChart.vue
++++ b/frontend/src/components/OrganizationChart.vue
+@@ -3,23 +3,54 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+ import organizationData from '../data/organizationData.js'
+ 
+ const chartEl = ref(null)
+ const viewportEl = ref(null)
+ const nodeEls = ref({})
+ const paths = ref([])
+ const svgSize = ref({ width: 0, height: 0 })
+ const hoveredNodeId = ref(null)
+ 
+ // 修改组织数据：frontend/src/data/organizationData.js
++const MIN_READABLE_SCALE = 0.7
+ const chartWidth = 1560
+ const chartHeight = 540
+ const centerX = 760
++const standardChart = Object.freeze({
++  width: chartWidth,
++  height: chartHeight,
++  centerX,
++  majorGap: 244,
++  directStart: centerX + 500,
++  directStep: 92,
++})
++const compactChart = Object.freeze({
++  width: 1220,
++  height: 520,
++  centerX: 610,
++  majorGap: 184,
++  directStart: 1000,
++  directStep: 82,
++})
++const chartMetrics = ref(standardChart)
++const organizationFit = ref({
++  layout: 'wide',
++  mode: 'fit',
++  scale: 1,
++  designWidth: standardChart.width,
++  designHeight: standardChart.height,
++  frameWidth: standardChart.width,
++  frameHeight: standardChart.height,
++})
++const organizationRootStyle = computed(() => ({
++  '--organization-chart-width': `${chartMetrics.value.width}px`,
++  '--organization-chart-height': `${chartMetrics.value.height}px`,
++}))
+ 
+ function setNodeRef(element, id) {
+   if (element) nodeEls.value[id] = element
+ }
+ 
+ function isPathActive(line) {
+   return hoveredNodeId.value && (
+     line.parentId === hoveredNodeId.value || line.childId === hoveredNodeId.value
+   )
+ }
+@@ -31,42 +62,42 @@ function getMainBranch(root) {
+   while (current.children?.length) {
+     const nonDirectChildren = current.children.filter((child) => !child.direct)
+     if (nonDirectChildren.length !== 1) break
+     current = nonDirectChildren[0]
+     branch.push(current)
+   }
+ 
+   return branch
+ }
+ 
+-function buildLayout(root) {
++function buildLayout(root, metrics = standardChart) {
+   const mainBranch = getMainBranch(root)
+   const chairman = mainBranch[0]
+   const generalManager = mainBranch[1]
+   const chiefEngineer = mainBranch[2]
+   const majorNodes = chiefEngineer?.children?.filter((node) => !node.direct) || []
+   const directNodes = generalManager?.children?.filter((node) => node.direct) || []
+   const nodes = []
+ 
+   mainBranch.forEach((node, index) => {
+     nodes.push({
+       ...node,
+       parentId: index > 0 ? mainBranch[index - 1].id : null,
+       kind: 'core',
+       level: index,
+-      x: centerX,
++      x: metrics.centerX,
+       y: 18 + index * 88,
+     })
+   })
+ 
+-  const majorGap = majorNodes.length > 1 ? 244 : 0
+-  const majorStart = centerX - ((majorNodes.length - 1) * majorGap) / 2
++  const majorGap = majorNodes.length > 1 ? metrics.majorGap : 0
++  const majorStart = metrics.centerX - ((majorNodes.length - 1) * majorGap) / 2
+   majorNodes.forEach((node, index) => {
+     nodes.push({
+       ...node,
+       parentId: chiefEngineer.id,
+       kind: 'major',
+       level: 3,
+       order: index + 1,
+       x: majorStart + index * majorGap,
+       y: 266,
+     })
+@@ -84,131 +115,238 @@ function buildLayout(root) {
+       })
+     })
+   })
+ 
+   directNodes.forEach((node, index) => {
+     nodes.push({
+       ...node,
+       parentId: generalManager.id,
+       kind: 'direct',
+       level: 2,
+-      x: centerX + 500 + index * 92,
++      x: metrics.directStart + index * metrics.directStep,
+       y: 104,
+     })
+   })
+ 
+   return nodes
+ }
+ 
+-const layoutNodes = computed(() => buildLayout(organizationData))
++const layoutNodes = computed(() => buildLayout(organizationData, chartMetrics.value))
+ 
+ const directNodes = computed(() => layoutNodes.value.filter((node) => node.kind === 'direct'))
+ 
++const mobileChairman = computed(() => organizationData)
++const mobileGeneralManager = computed(() => (
++  mobileChairman.value.children?.find((node) => !node.direct) || null
++))
++const mobileChiefEngineer = computed(() => (
++  mobileGeneralManager.value?.children?.find((node) => !node.direct) || null
++))
++const mobileDirectReports = computed(() => (
++  mobileGeneralManager.value?.children?.filter((node) => node.direct) || []
++))
++const mobileMajorBranches = computed(() => (
++  mobileChiefEngineer.value?.children?.filter((node) => !node.direct) || []
++))
++
+ const layoutEdges = computed(() => {
+   const edges = []
+ 
+   function visit(node) {
+     node.children?.forEach((child) => {
+       edges.push({ parentId: node.id, childId: child.id })
+       visit(child)
+     })
+   }
+ 
+   visit(organizationData)
+   return edges
+ })
+ 
+-function relativeRect(element, rootRect) {
++function relativeRect(element, rootRect, scale = 1) {
+   const rect = element.getBoundingClientRect()
++  const normalizedScale = Math.max(scale || 1, Number.EPSILON)
+   return {
+-    left: rect.left - rootRect.left,
+-    right: rect.right - rootRect.left,
+-    top: rect.top - rootRect.top,
+-    bottom: rect.bottom - rootRect.top,
+-    centerX: rect.left + rect.width / 2 - rootRect.left,
++    left: (rect.left - rootRect.left) / normalizedScale,
++    right: (rect.right - rootRect.left) / normalizedScale,
++    top: (rect.top - rootRect.top) / normalizedScale,
++    bottom: (rect.bottom - rootRect.top) / normalizedScale,
++    centerX: (rect.left + rect.width / 2 - rootRect.left) / normalizedScale,
+   }
+ }
+ 
+-function calculatePath(parent, child, rootRect) {
+-  const parentRect = relativeRect(parent, rootRect)
+-  const childRect = relativeRect(child, rootRect)
++function calculatePath(parent, child, rootRect, scale) {
++  const parentRect = relativeRect(parent, rootRect, scale)
++  const childRect = relativeRect(child, rootRect, scale)
+   const branchY = parentRect.bottom + Math.max(22, (childRect.top - parentRect.bottom) / 2)
+ 
+   return `M ${parentRect.centerX} ${parentRect.bottom} V ${branchY} H ${childRect.centerX} V ${childRect.top}`
+ }
+ 
+ function recalculatePaths() {
+   if (!chartEl.value) return
+ 
+   const rootRect = chartEl.value.getBoundingClientRect()
++  const scale = organizationFit.value.scale || 1
+   svgSize.value = {
+-    width: chartEl.value.clientWidth,
+-    height: chartEl.value.clientHeight,
++    width: chartMetrics.value.width,
++    height: chartMetrics.value.height,
+   }
+ 
+   paths.value = layoutEdges.value.flatMap((edge) => {
+     const parent = nodeEls.value[edge.parentId]
+     const child = nodeEls.value[edge.childId]
+     if (!parent || !child) return []
+ 
+     return [{
+       id: `${edge.parentId}-${edge.childId}`,
+       parentId: edge.parentId,
+       childId: edge.childId,
+-      path: calculatePath(parent, child, rootRect),
++      path: calculatePath(parent, child, rootRect, scale),
+     }]
+   })
+ }
+ 
++function updateOrganizationFit() {
++  if (!viewportEl.value) return
++
++  const measuredWidth = viewportEl.value.clientWidth
++  const viewportWidth = Math.min(measuredWidth, viewportEl.value.getBoundingClientRect().width)
++  const layout = viewportWidth > 760 && viewportWidth <= 1100 ? 'compact' : 'wide'
++  const design = layout === 'compact' ? compactChart : standardChart
++  const naturalScale = viewportWidth > 0 ? Math.min(1, viewportWidth / design.width) : 1
++  const mode = naturalScale >= MIN_READABLE_SCALE ? 'fit' : 'scroll'
++  const scale = mode === 'fit' ? naturalScale : 1
++  const wasScrollable = organizationFit.value.mode === 'scroll'
++
++  chartMetrics.value = design
++  organizationFit.value = {
++    layout,
++    mode,
++    scale,
++    designWidth: design.width,
++    designHeight: design.height,
++    frameWidth: design.width * scale,
++    frameHeight: design.height * scale,
++  }
++
++  if (mode === 'scroll' && !wasScrollable) viewportEl.value.scrollLeft = 0
++}
++
+ async function refreshLayout() {
++  await nextTick()
++  updateOrganizationFit()
+   await nextTick()
+   recalculatePaths()
+ }
+ 
+ let resizeObserver = null
+ 
+ onMounted(async () => {
+   await refreshLayout()
+-  window.addEventListener('resize', recalculatePaths)
++  window.addEventListener('resize', refreshLayout)
+ 
+   if (typeof ResizeObserver !== 'undefined') {
+-    resizeObserver = new ResizeObserver(recalculatePaths)
++    resizeObserver = new ResizeObserver(() => refreshLayout())
+     resizeObserver.observe(chartEl.value)
+     resizeObserver.observe(viewportEl.value)
+     Object.values(nodeEls.value).forEach((node) => resizeObserver.observe(node))
+   }
+ })
+ 
+ watch(layoutNodes, refreshLayout, { deep: true })
+ 
+ onBeforeUnmount(() => {
+-  window.removeEventListener('resize', recalculatePaths)
++  window.removeEventListener('resize', refreshLayout)
+   resizeObserver?.disconnect()
+ })
+ </script>
+ 
+ <template>
+-  <section class="organization-chart" aria-labelledby="organization-chart-title">
++  <section
++    class="organization-chart"
++    :data-diagram-layout="organizationFit.layout"
++    :data-diagram-mode="organizationFit.mode"
++    :style="organizationRootStyle"
++    aria-labelledby="organization-chart-title"
++  >
+     <header class="organization-chart-heading" data-about-reveal>
+       <div>
+         <span class="kicker">ORGANIZATION</span>
+         <h2 id="organization-chart-title">组织机构</h2>
+       </div>
+       <p>围绕制造主业建立生产、质量、设备与市场服务协同体系。</p>
+     </header>
+ 
+-    <div ref="viewportEl" class="organization-chart-viewport">
++    <div class="organization-chart-mobile" aria-label="组织机构层级">
++      <ol class="organization-chart-mobile-hierarchy">
++        <li>
++          <span class="organization-chart-mobile-node is-chairman">{{ mobileChairman.name }}</span>
++          <ol v-if="mobileGeneralManager">
++            <li>
++              <span class="organization-chart-mobile-node is-general-manager">{{ mobileGeneralManager.name }}</span>
++
++              <div v-if="mobileDirectReports.length" class="organization-chart-mobile-direct">
++                <h3>总经理直属</h3>
++                <ul class="organization-chart-mobile-direct-list">
++                  <li v-for="node in mobileDirectReports" :key="node.id">
++                    <span class="organization-chart-mobile-node is-direct">{{ node.name }}</span>
++                  </li>
++                </ul>
++              </div>
++
++              <ol v-if="mobileChiefEngineer">
++                <li>
++                  <span class="organization-chart-mobile-node is-chief-engineer">{{ mobileChiefEngineer.name }}</span>
++                  <ul class="organization-chart-mobile-branches">
++                    <li v-for="branch in mobileMajorBranches" :key="branch.id">
++                      <span class="organization-chart-mobile-node is-branch">{{ branch.name }}</span>
++                      <ul v-if="branch.children?.length">
++                        <li v-for="department in branch.children" :key="department.id">
++                          <span class="organization-chart-mobile-node is-department">{{ department.name }}</span>
++                        </li>
++                      </ul>
++                    </li>
++                  </ul>
++                </li>
++              </ol>
++            </li>
++          </ol>
++        </li>
++      </ol>
++    </div>
++
++    <div
++      ref="viewportEl"
++      class="organization-chart-viewport"
++      :aria-describedby="organizationFit.mode === 'scroll' ? 'organization-chart-scroll-hint' : undefined"
++    >
++      <p
++        v-if="organizationFit.mode === 'scroll'"
++        id="organization-chart-scroll-hint"
++        class="organization-chart-scroll-hint"
++      >横向滚动查看完整组织机构</p>
+       <div
+-        ref="chartEl"
+-        class="organization-chart-canvas"
+-        :style="{ width: `${chartWidth}px`, height: `${chartHeight}px` }"
++        class="organization-chart-fit-frame"
++        :style="{ width: `${organizationFit.frameWidth}px`, height: `${organizationFit.frameHeight}px` }"
+       >
++        <div
++          ref="chartEl"
++          class="organization-chart-canvas"
++          :style="{
++            width: `${organizationFit.designWidth}px`,
++            height: `${organizationFit.designHeight}px`,
++            transform: `scale(${organizationFit.scale})`,
++            transformOrigin: 'top left',
++            margin: '0',
++          }"
++        >
+         <svg
+           class="organization-chart-lines"
+           :viewBox="`0 0 ${svgSize.width || chartWidth} ${svgSize.height || chartHeight}`"
+           preserveAspectRatio="none"
+           aria-hidden="true"
+           focusable="false"
+         >
+           <path
+             v-for="line in paths"
+             :key="line.id"
+@@ -224,29 +362,33 @@ onBeforeUnmount(() => {
+         >总经理直属</span>
+ 
+         <ul class="organization-chart-nodes" aria-label="组织架构节点">
+           <li
+             v-for="node in layoutNodes"
+             :key="node.id"
+             :ref="(element) => setNodeRef(element, node.id)"
+             class="organization-chart-node"
+             :class="[`is-${node.kind}`, `is-level-${node.level}`]"
+             :style="{ left: `${node.x}px`, top: `${node.y}px` }"
++            tabindex="0"
+             @mouseenter="hoveredNodeId = node.id"
+             @mouseleave="hoveredNodeId = null"
++            @focusin="hoveredNodeId = node.id"
++            @focusout="hoveredNodeId = null"
+           >
+             <div class="organization-chart-card">
+               <span v-if="node.kind === 'major'" class="organization-chart-node-code">0{{ node.order }}</span>
+               <span>{{ node.name }}</span>
+             </div>
+           </li>
+         </ul>
++        </div>
+       </div>
+     </div>
+   </section>
+ </template>
+ 
+ <style scoped>
+ .organization-chart {
+   --organization-blue: #1687d9;
+   --organization-blue-deep: #0c6fb8;
+   --organization-blue-soft: #eaf6ff;
+@@ -288,25 +430,46 @@ onBeforeUnmount(() => {
+   width: 100%;
+   overflow-x: auto;
+   scrollbar-width: none;
+   scroll-snap-type: x proximity;
+ }
+ 
+ .organization-chart-viewport::-webkit-scrollbar {
+   display: none;
+ }
+ 
++.organization-chart[data-diagram-mode='scroll'] .organization-chart-viewport {
++  scrollbar-width: thin;
++}
++
++.organization-chart[data-diagram-mode='scroll'] .organization-chart-viewport::-webkit-scrollbar {
++  display: block;
++  height: 8px;
++}
++
++.organization-chart-scroll-hint {
++  margin: 0 0 10px;
++  color: #5c7890;
++  font-size: 12px;
++  line-height: 1.5;
++}
++
++.organization-chart-fit-frame {
++  position: relative;
++}
++
+ .organization-chart-canvas {
+   position: relative;
+-  margin-inline: auto;
++  margin: 0;
+   min-width: var(--organization-chart-width);
+   min-height: var(--organization-chart-height);
++  transform-origin: top left;
+   isolation: isolate;
+   background:
+     radial-gradient(circle at 50% 4%, rgba(22, 135, 217, .06), transparent 26%),
+     linear-gradient(180deg, rgba(234, 246, 255, .24), transparent 42%);
+ }
+ 
+ .organization-chart-direct-label {
+   position: absolute;
+   z-index: 1;
+   padding: 4px 9px;
+@@ -378,20 +541,28 @@ onBeforeUnmount(() => {
+   white-space: nowrap;
+   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+ }
+ 
+ .organization-chart-node:hover .organization-chart-card {
+   transform: translateY(-4px);
+   border-color: var(--organization-blue-deep);
+   box-shadow: 0 10px 20px rgba(22, 135, 217, .16);
+ }
+ 
++.organization-chart-node:focus-visible .organization-chart-card {
++  transform: translateY(-4px);
++  border-color: var(--organization-blue-deep);
++  box-shadow: 0 10px 20px rgba(22, 135, 217, .16);
++  outline: 3px solid rgba(22, 135, 217, .28);
++  outline-offset: 4px;
++}
++
+ .organization-chart-node-code {
+   position: absolute;
+   top: 7px;
+   right: 9px;
+   color: rgba(22, 135, 217, .48);
+   font: 700 9px/1 'DM Mono', monospace;
+   letter-spacing: .05em;
+ }
+ 
+ .organization-chart-node.is-core .organization-chart-card {
+@@ -464,29 +635,36 @@ onBeforeUnmount(() => {
+ 
+ /* 修改节点尺寸：核心岗位、主要岗位和底层部门卡片统一在这里调整。 */
+ @media (max-width: 900px) {
+   .organization-chart-heading {
+     align-items: start;
+     flex-direction: column;
+     gap: 12px;
+   }
+ 
+   .organization-chart-heading p {
++    width: 100%;
+     max-width: 520px;
+     text-align: left;
++    white-space: normal;
++    overflow-wrap: anywhere;
++  }
++
++  .organization-chart-card {
++    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+   }
+ }
+ 
+ /* 修改移动端断点：当前断点允许组织架构保持完整宽度并横向触摸滑动。 */
+ @media (max-width: 760px) {
+   .organization-chart-heading h2 {
+-    font-size: 2.3rem;
++    font-size: clamp(32px, 8.5vw, 36px);
+   }
+ 
+   .organization-chart-viewport {
+     margin-right: -24px;
+     padding-right: 24px;
+   }
+ 
+   .organization-chart-canvas {
+     margin-left: 0;
+     margin-right: 0;
+diff --git a/frontend/src/style.css b/frontend/src/style.css
+index 2234e5b..0699e6d 100644
+--- a/frontend/src/style.css
++++ b/frontend/src/style.css
+@@ -1,13 +1,14 @@
+ @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+ 
+ :root {
++  --hh-mobile-header-height: 90px;
+   font-family: 'Noto Sans SC', system-ui, sans-serif;
+   font-synthesis: none;
+   color: var(--hh-text-primary);
+   background: #ffffff;
+ }
+ 
+ * {
+   box-sizing: border-box;
+ }
+ 
+@@ -168,32 +169,32 @@ img {
+   justify-content: space-between;
+   position: fixed !important;
+   top: 0;
+   left: 0;
+   right: 0;
+   z-index: 20;
+   background: rgba(255, 255, 255, 0.92);
+   backdrop-filter: blur(18px);
+   border-bottom: 1px solid var(--hh-shell-header-border);
+   box-shadow: 0 10px 30px rgba(16, 50, 79, 0.05);
+-  transition: height 700ms var(--hh-ease-standard), min-height 700ms var(--hh-ease-standard), padding 700ms var(--hh-ease-standard), box-shadow 700ms var(--hh-ease-standard);
++  transition: box-shadow 700ms var(--hh-ease-standard), background-color 700ms var(--hh-ease-standard);
+ }
+ 
+ .site-header--compact {
+   min-height: 75px;
+   height: 75px;
+   padding-left: clamp(24px, 5vw, 96px);
+   padding-right: clamp(24px, 5vw, 96px);
+   box-shadow: 0 6px 20px rgba(16, 50, 79, 0.12);
+ }
+ 
+-.site-header--compact .header-brand-mark { width: min(390px, 28vw); transition: width 700ms var(--hh-ease-standard); }
++.site-header--compact .header-brand-mark { width: min(390px, 28vw); }
+ .site-header--compact nav { gap: clamp(12px, 1.4vw, 24px); font-size: 15px; }
+ .site-header--compact nav > a,
+ .site-header--compact nav .nav-item > a { padding-top: 9px; padding-bottom: 9px; }
+ .site-header--compact .nav-cta { min-height: 44px; padding: 9px 18px; }
+ 
+ .site-header--expanding {
+   transition-duration: 1200ms;
+ }
+ 
+ .site-header--expanding .header-brand-mark,
+@@ -407,40 +408,41 @@ img {
+   font-weight: 600;
+   transition: gap 700ms var(--hh-ease-standard), font-size 700ms var(--hh-ease-standard);
+ }
+ 
+ .site-header nav > a,
+ .site-header nav .nav-item > a {
+   display: inline-flex;
+   align-items: center;
+   line-height: 1.2;
+   padding: 12px 12px;
++  white-space: nowrap;
+   border-radius: 999px;
+-  transition: padding 700ms var(--hh-ease-standard), color var(--hh-motion-fast) var(--hh-ease-standard), background-color var(--hh-motion-fast) var(--hh-ease-standard), box-shadow var(--hh-motion-fast) var(--hh-ease-standard);
++  transition: color var(--hh-motion-fast) var(--hh-ease-standard), background-color var(--hh-motion-fast) var(--hh-ease-standard), box-shadow var(--hh-motion-fast) var(--hh-ease-standard), transform var(--hh-motion-fast) var(--hh-ease-standard);
+ }
+ .nav-item { position: relative; display: flex; align-items: center; height: 100%; }
+ .nav-item--has-submenu:hover > a,
+ .nav-item--has-submenu:focus-within > a { font-weight: 700; }
+ .nav-item--has-submenu > a { position: relative; }
+ .nav-item--has-submenu > a::after { content: ''; position: absolute; right: 13px; bottom: 4px; left: 13px; height: 2px; background: var(--hh-blue-500); transform: scaleX(0); transform-origin: left center; transition: transform 220ms var(--hh-ease-standard); }
+ .nav-item--has-submenu:hover > a::after,
+ .nav-item--has-submenu:focus-within > a::after,
+ .nav-item--has-submenu > a.active::after { transform: scaleX(1); }
+ .nav-submenu { position: fixed; top: 110px; left: 50%; z-index: 30; display: grid; grid-template-columns: minmax(230px, 0.8fr) minmax(360px, 1.2fr) minmax(300px, 1fr); gap: clamp(36px, 6vw, 100px); width: 100vw; min-height: 360px; padding: 52px clamp(64px, 10vw, 180px); border-top: 1px solid rgba(51, 126, 204, 0.16); border-bottom: 1px solid rgba(51, 126, 204, 0.16); background: rgba(255, 255, 255, 0.98); box-shadow: 0 18px 42px rgba(16, 50, 79, 0.16); opacity: 0; visibility: hidden; transform: translate(-50%, -8px); transform-origin: top center; transition: opacity 180ms ease, transform 220ms var(--hh-ease-standard), visibility 180ms ease; }
+ .site-header--compact .nav-submenu { top: 75px; }
+ .nav-submenu::before { display: none; }
+ .nav-item--has-submenu:hover .nav-submenu,
+ .nav-item--has-submenu:focus-within .nav-submenu { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+-.nav-submenu a { position: relative; display: flex !important; align-items: center; justify-content: center; min-height: 38px; padding: 10px 16px !important; color: var(--hh-text-secondary); font-size: inherit; font-weight: 400; text-align: center; white-space: nowrap; border-radius: 4px; transition: color 180ms ease, background-color 180ms ease, font-weight 180ms ease; }
+-.nav-submenu a::before { content: ''; width: 0; height: 1px; margin-right: 0; background: var(--hh-blue-500); transition: width 180ms ease, margin-right 180ms ease; }
++.nav-submenu a { position: relative; display: flex !important; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px !important; color: var(--hh-text-secondary); font-size: inherit; font-weight: 400; text-align: center; white-space: nowrap; border-radius: 4px; transition: color 180ms ease, background-color 180ms ease, font-weight 180ms ease; }
++.nav-submenu a::before { content: ''; width: 10px; height: 1px; margin-right: 7px; background: var(--hh-blue-500); transform: scaleX(0); transform-origin: left center; transition: transform 180ms ease; }
+ .nav-submenu a:hover, .nav-submenu a:focus-visible { color: var(--hh-blue-500); background: var(--hh-blue-50); font-weight: 700; }
+-.nav-submenu a:hover::before, .nav-submenu a:focus-visible::before { width: 10px; margin-right: 7px; }
++.nav-submenu a:hover::before, .nav-submenu a:focus-visible::before { transform: scaleX(1); }
+ .nav-submenu a.is-current { color: var(--hh-blue-600); background: var(--hh-blue-50); font-weight: 700; }
+ .nav-submenu a.is-current::before { width: 14px; margin-right: 8px; }
+ .nav-submenu-intro { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; text-align: left; }
+ .nav-submenu-intro strong { color: var(--hh-text-primary); font-size: clamp(40px, 3.2vw, 52px); font-weight: 600; line-height: 1.12; letter-spacing: -0.045em; }
+ .nav-submenu-intro span { color: var(--hh-blue-400); font: 16px 'DM Mono', monospace; letter-spacing: 0.2em; }
+ .nav-submenu-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; column-gap: clamp(42px, 5vw, 88px); row-gap: 14px; }
+ .nav-submenu-links a { justify-content: flex-start; padding: 13px 18px; }
+ .nav-submenu-scenario-icon { display: inline-grid; width: 24px; margin-right: 8px; place-items: center; font-size: 18px; filter: saturate(.72); }
+ .nav-submenu-image { width: 100%; max-width: 430px; height: 194px; align-self: center; justify-self: end; object-fit: cover; filter: saturate(0.82); }
+ 
+@@ -499,34 +501,47 @@ img {
+   color: var(--hh-blue-500);
+   background: rgba(217, 236, 255, 0.72);
+   box-shadow: var(--hh-focus-ring);
+ }
+ 
+ .site-header--hero:not(:hover):not(:focus-within):not(.site-header--compact) .hh-shell-menu .nav-item > a:hover,
+ .site-header--hero:not(:hover):not(:focus-within):not(.site-header--compact) .hh-shell-menu .nav-item > a.active {
+   color: #ffffff;
+ }
+ 
+-.nav-cta,
++.nav-cta {
++  min-height: 60px;
++  max-height: 60px;
++  padding: 15px 24px;
++  display: inline-flex;
++  align-items: center;
++  align-self: center;
++  justify-content: center;
++  gap: 10px;
++  border-radius: 999px;
++  border: 1px solid transparent;
++  transition: background-color var(--hh-motion-fast) var(--hh-ease-standard), border-color var(--hh-motion-fast) var(--hh-ease-standard), color var(--hh-motion-fast) var(--hh-ease-standard), box-shadow var(--hh-motion-fast) var(--hh-ease-standard), transform var(--hh-motion-fast) var(--hh-ease-standard);
++}
++
+ .button-fill,
+ .button-ghost,
+ .button-outline {
+   min-height: 60px;
+   padding: 15px 24px;
+   display: inline-flex;
+   align-items: center;
+   align-self: center;
+   justify-content: center;
+   gap: 10px;
+   border-radius: 999px;
+   border: 1px solid transparent;
+-  transition: min-height 700ms var(--hh-ease-standard), padding 700ms var(--hh-ease-standard), background-color var(--hh-motion-fast) var(--hh-ease-standard), border-color var(--hh-motion-fast) var(--hh-ease-standard), color var(--hh-motion-fast) var(--hh-ease-standard), box-shadow var(--hh-motion-fast) var(--hh-ease-standard), transform var(--hh-motion-fast) var(--hh-ease-standard);
++  transition: background-color var(--hh-motion-fast) var(--hh-ease-standard), border-color var(--hh-motion-fast) var(--hh-ease-standard), color var(--hh-motion-fast) var(--hh-ease-standard), box-shadow var(--hh-motion-fast) var(--hh-ease-standard), transform var(--hh-motion-fast) var(--hh-ease-standard);
+ }
+ 
+ .nav-cta,
+ .button-fill {
+   background: var(--hh-blue-500);
+   color: #ffffff;
+   box-shadow: var(--hh-shadow-sm);
+ }
+ 
+ .button-ghost {
+@@ -565,34 +580,186 @@ img {
+   border-color: rgba(51, 126, 204, 0.28);
+ }
+ 
+ .button-outline:hover,
+ .button-outline:focus-visible {
+   background: rgba(255, 255, 255, 0.08);
+ }
+ 
+ .menu-button {
+   display: none;
++  min-width: 44px;
++  min-height: 44px;
++  align-items: center;
++  justify-content: center;
++  padding: 0;
+   background: none;
+   border: 0;
+   color: var(--hh-text-primary);
+   border-radius: 999px;
+   transition:
+     background-color var(--hh-motion-fast) var(--hh-ease-standard),
+     box-shadow var(--hh-motion-fast) var(--hh-ease-standard);
+ }
+ 
+ .menu-button:focus-visible {
+   background: rgba(217, 236, 255, 0.72);
+   box-shadow: var(--hh-focus-ring);
+ }
+ 
++@media (min-width: 901px) and (max-width: 1200px) {
++  .site-header {
++    padding: 0 clamp(16px, 2vw, 24px);
++  }
++
++  .site-header .header-brand-mark {
++    width: clamp(190px, 22vw, 264px);
++  }
++
++  .site-header nav {
++    gap: clamp(4px, 0.6vw, 8px);
++    font-size: 14px;
++  }
++
++  .site-header nav > a,
++  .site-header nav .nav-item > a {
++    padding: 10px clamp(4px, 0.55vw, 7px);
++  }
++
++  .site-header .nav-cta {
++    min-height: 44px;
++    max-height: 44px;
++    padding: 10px 12px;
++  }
++}
++
++@media (max-width: 900px) {
++  .site-header {
++    min-height: var(--hh-mobile-header-height);
++    height: var(--hh-mobile-header-height);
++    padding: 0 16px;
++  }
++
++  .site-header .header-brand-mark {
++    width: min(250px, 52vw);
++  }
++
++  .menu-button {
++    display: flex;
++    min-width: 44px;
++    min-height: 44px;
++    align-items: center;
++    justify-content: center;
++    flex-direction: column;
++    gap: 6px;
++  }
++
++  .menu-button i {
++    display: block;
++    width: 24px;
++    height: 1px;
++    background: var(--hh-blue-500);
++  }
++
++  .site-header nav {
++    display: none;
++    position: absolute;
++    top: 100%;
++    left: 0;
++    right: 0;
++    width: auto;
++    height: auto;
++    max-height: calc(100dvh - var(--hh-mobile-header-height));
++    min-height: 0;
++    margin: 0;
++    padding: 22px 24px 28px;
++    flex-direction: column;
++    align-items: flex-start;
++    overflow-y: auto;
++    overscroll-behavior: contain;
++    background: var(--hh-shell-menu-bg);
++    border-bottom: 1px solid rgba(51, 126, 204, 0.12);
++    box-shadow: 0 18px 30px rgba(16, 50, 79, 0.12);
++    opacity: 0;
++    transform: translateY(-8px);
++    transition:
++      opacity var(--hh-motion-drawer) var(--hh-ease-standard),
++      transform var(--hh-motion-drawer) var(--hh-ease-standard);
++  }
++
++  .site-header nav.open {
++    display: flex;
++    opacity: 1;
++    transform: translateY(0);
++  }
++
++  .site-header nav > a,
++  .site-header nav .nav-item,
++  .nav-cta {
++    width: 100%;
++  }
++
++  .site-header nav .nav-item {
++    display: block;
++    height: auto;
++  }
++
++  .site-header nav > a,
++  .site-header nav .nav-item > a {
++    width: 100%;
++    padding: 13px 14px;
++  }
++
++  .site-header nav .nav-submenu {
++    position: static;
++    display: grid;
++    width: 100%;
++    min-width: 0;
++    padding: 4px 0 8px 14px;
++    border: 0;
++    box-shadow: none;
++    opacity: 1;
++    visibility: visible;
++    transform: none;
++    background: transparent;
++  }
++
++  .site-header nav .nav-submenu::before,
++  .site-header nav .nav-submenu-intro,
++  .site-header nav .nav-submenu-image {
++    display: none;
++  }
++
++  .site-header nav .nav-submenu-links {
++    grid-template-columns: 1fr;
++  }
++
++  .site-header nav {
++    font-size: 15px;
++    gap: 10px;
++  }
++
++  .nav-cta {
++    height: 52px;
++    min-height: 52px;
++    max-height: 52px;
++    padding: 12px 18px;
++  }
++
++  .site-header--hero .hh-shell-menu > a,
++  .site-header--hero .hh-shell-menu .nav-item > a,
++  .site-header--page-hero .hh-shell-menu > a,
++  .site-header--page-hero .hh-shell-menu .nav-item > a {
++    color: var(--hh-text-primary);
++  }
++}
++
+ .home-main {
+   position: relative;
+ }
+ 
+ .hero {
+   position: relative;
+   display: grid;
+   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+   gap: clamp(28px, 5vw, 64px);
+   align-items: center;
+@@ -1466,20 +1633,21 @@ button.scenario-entry {
+ }
+ 
+ .footer-main {
+   display: flex;
+   justify-content: space-between;
+   align-items: flex-start;
+   gap: 30px;
+   padding-top: 18px;
+   padding-bottom: 138px;
+   min-height: 520px;
++  min-width: 0;
+ }
+ 
+ .footer-main p {
+   margin: 25px 0 0;
+   color: var(--hh-shell-footer-muted);
+   font-size: 12px;
+   line-height: 1.9;
+   max-width: 420px;
+ }
+ 
+@@ -1507,43 +1675,45 @@ button.scenario-entry {
+   color: var(--hh-shell-footer-muted);
+ }
+ 
+ .footer-links div {
+   display: flex;
+   flex-wrap: wrap;
+   gap: 10px 16px;
+   margin-top: 12px;
+ }
+ 
+-.footer-brand-mark { width: 380px; height: auto; filter: brightness(0) invert(1); opacity: .94; }
+-.footer-links { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(125px, 1fr)); gap: clamp(32px, 4vw, 72px); }
++.footer-brand { flex: 0 1 320px; min-width: 0; }
++.footer-brand-mark { width: min(380px, 100%); max-width: 100%; height: auto; filter: brightness(0) invert(1); opacity: .94; }
++.footer-links { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(16px, 2vw, 32px); }
+ .footer-links .footer-link-group { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 0; }
+ .footer-links .footer-link-group strong { color: var(--hh-shell-footer-text); font-size: 18px; font-weight: 600; padding-bottom: 16px; border-bottom: 1px solid rgba(154, 201, 240, .24); width: 100%; }
+-.footer-links .footer-link-group a { font-size: 15px; line-height: 1.65; color: var(--hh-shell-footer-muted); }
++.footer-links .footer-link-group a { display: flex; align-items: center; width: 100%; min-height: 44px; font-size: 15px; line-height: 1.65; color: var(--hh-shell-footer-muted); }
+ 
+ .footer-links a {
+   font-size: 11px;
+ }
+ 
+ .footer-links a:focus-visible,
+ .footer-contact a:focus-visible,
+ .news-card a:focus-visible,
+ .text-link-button:focus-visible,
+ .contact-method-item:focus-visible {
+   border-radius: var(--hh-radius-md);
+   box-shadow: var(--hh-focus-ring);
+ }
+ 
+ .footer-bottom {
+   display: flex;
+   justify-content: space-between;
+   gap: 16px;
++  min-width: 0;
+   padding-top: 20px;
+   border-top: 1px solid var(--hh-shell-footer-border);
+   font: 10px 'DM Mono', monospace;
+ }
+ 
+ .inquiry-drawer {
+   width: min(100%, 520px);
+   height: 100%;
+   overflow: auto;
+   position: relative;
+@@ -2250,108 +2420,48 @@ button.scenario-entry {
+   .internal-cards article:nth-child(2) {
+     border-right: 0;
+   }
+ 
+   .internal-cards article:nth-child(n + 3) {
+     border-top: 1px solid rgba(51, 126, 204, 0.14);
+     padding-top: 22px;
+   }
+ 
+   .footer-main {
+-    flex-wrap: wrap;
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 48px;
++    min-width: 0;
++    padding-bottom: 64px;
++  }
++
++  .footer-brand {
++    width: 100%;
++    min-width: 0;
++  }
++
++  .footer-links {
++    width: 100%;
++    grid-template-columns: repeat(3, minmax(0, 1fr));
++    gap: 28px 24px;
+   }
+ }
+ 
+ @media (max-width: 700px) {
+   .utility-bar span:first-child {
+     display: none;
+   }
+ 
+   .utility-bar {
+     justify-content: flex-end;
+   }
+ 
+-  .site-header {
+-    min-height: 110px;
+-    height: 110px;
+-  }
+-
+-  .menu-button {
+-    display: flex;
+-    flex-direction: column;
+-    gap: 6px;
+-  }
+-
+-  .menu-button i {
+-    display: block;
+-    width: 24px;
+-    height: 1px;
+-    background: var(--hh-blue-500);
+-  }
+-
+-  .site-header nav {
+-    display: none;
+-    position: absolute;
+-    top: 110px;
+-    left: 0;
+-    right: 0;
+-    width: min(100%, calc(100vw - 48px));
+-    margin: 0 auto;
+-    padding: 22px 24px 28px;
+-    flex-direction: column;
+-    align-items: flex-start;
+-    background: #ffffff;
+-    border-bottom: 1px solid rgba(51, 126, 204, 0.12);
+-    box-shadow: 0 18px 30px rgba(16, 50, 79, 0.12);
+-    opacity: 0;
+-    transform: translateY(-8px);
+-    transition:
+-      opacity var(--hh-motion-drawer) var(--hh-ease-standard),
+-      transform var(--hh-motion-drawer) var(--hh-ease-standard);
+-  }
+-
+-  .site-header nav.open {
+-    display: flex;
+-    opacity: 1;
+-    transform: translateY(0);
+-  }
+-
+-  .site-header nav > a,
+-  .site-header nav .nav-item,
+-  .nav-cta {
+-    width: 100%;
+-  }
+-
+-  .site-header nav .nav-item { display: block; height: auto; }
+-  .site-header nav .nav-item > a { width: 100%; }
+-  .site-header nav .nav-submenu { position: static; display: none; width: 100%; min-width: 0; padding: 4px 0 8px 14px; border: 0; box-shadow: none; opacity: 1; visibility: visible; transform: none; background: transparent; }
+-  .site-header nav .nav-item--has-submenu:hover .nav-submenu,
+-  .site-header nav .nav-item--has-submenu:focus-within .nav-submenu { display: grid; }
+-  .site-header nav .nav-submenu::before { display: none; }
+-  .site-header nav .nav-submenu-intro,
+-  .site-header nav .nav-submenu-image { display: none; }
+-  .site-header nav .nav-submenu-links { grid-template-columns: 1fr; }
+-
+-  .site-header nav {
+-    font-size: 15px;
+-    gap: 10px;
+-  }
+-
+-  .site-header nav > a {
+-    padding: 13px 14px;
+-  }
+-
+-  .nav-cta {
+-    min-height: 52px;
+-    padding: 12px 18px;
+-  }
+-
+   .hero h1 {
+     font-size: 42px;
+   }
+ 
+   .hero-visual-frame,
+   .brand-stats-media {
+     min-height: 340px;
+   }
+ 
+   .hero-image,
+@@ -2456,20 +2566,32 @@ button.scenario-entry {
+   }
+ 
+   .map-coordinates,
+   .footer-contact strong,
+   .contact-method-item strong {
+     overflow-wrap: anywhere;
+     word-break: break-word;
+   }
+ }
+ 
++@media (max-width: 480px) {
++  .footer-links {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++}
++
++@media (max-width: 360px) {
++  .footer-links {
++    grid-template-columns: 1fr;
++  }
++}
++
+ 
+ @keyframes page-enter {
+   from { opacity: 0; transform: translateY(12px); }
+   to { opacity: 1; transform: translateY(0); }
+ }
+ 
+ @keyframes page-enter-fade {
+   from { opacity: 0; }
+   to { opacity: 1; }
+ }
+@@ -2842,22 +2964,22 @@ button.scenario-entry {
+   }
+ 
+   .page-hero-screen .page-hero {
+     height: 84dvh;
+     min-height: 0;
+     border-radius: 0;
+   }
+ 
+   .page-hero-screen .page-hero-copy {
+     top: 42%;
+-    left: 22px;
+-    width: calc(100% - 44px);
++    left: 24px;
++    width: min(100%, calc(100vw - 48px));
+   }
+ 
+   .page-hero-screen .page-hero-copy h1 {
+     font-size: clamp(36px, 11vw, 54px);
+   }
+ }
+ 
+ .section-heading-row { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+ .section-heading-row h2 { margin: 5px 0 0; }
+ .text-link { color: var(--hh-blue-500); font-weight: 700; text-decoration: none; }
+@@ -3867,20 +3989,26 @@ button.scenario-entry {
+   padding: 16px 18px 0 0;
+ }
+ .market-project-featured-copy dl div + div {
+   padding-left: 18px;
+   border-left: 1px solid rgba(51, 126, 204, 0.18);
+ }
+ .market-project-featured-copy dt {
+   color: var(--hh-text-muted);
+   font-size: 11px;
+ }
++
++.inquiry-drawer input,
++.inquiry-drawer textarea {
++  min-height: 44px;
++  box-sizing: border-box;
++}
+ .market-project-featured-copy dd {
+   margin: 6px 0 0;
+   color: var(--hh-text-primary);
+   font-size: 13px;
+   font-weight: 700;
+   line-height: 1.55;
+ }
+ .market-project-featured-tabs {
+   display: grid;
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+@@ -4950,20 +5078,22 @@ button.scenario-entry {
+ .company-timeline {
+   --timeline-card-width: 220px;
+   --timeline-card-height: 180px;
+   --timeline-horizontal-step: 166px;
+   --timeline-list-width: 1548px;
+   --timeline-upper-y: 10px;
+   --timeline-lower-y: 118px;
+   --timeline-track-height: 320px;
+   --timeline-marker-height: 104px;
+   --timeline-marker-ring-size: 28px;
++  --timeline-card-title-size: 1.05rem;
++  --timeline-description-size: .78rem;
+   width: 100%;
+   color: var(--hh-text-primary);
+ }
+ 
+ .company-timeline-heading {
+   margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+ }
+ 
+ .company-timeline-heading h2 {
+   margin: 0.3rem 0 0.45rem;
+@@ -4973,31 +5103,54 @@ button.scenario-entry {
+ 
+ .company-timeline-heading p {
+   margin: 0;
+   color: var(--hh-text-secondary);
+   font-size: 1rem;
+ }
+ 
+ .company-timeline-viewport {
+   width: 100%;
+   overflow-x: auto;
+-  padding-top: var(--timeline-marker-height);
+-  padding-bottom: var(--timeline-marker-height);
++  padding: 0;
+   box-sizing: border-box;
+   scrollbar-width: none;
+   scroll-snap-type: x proximity;
+ }
+ 
+ .company-timeline-viewport::-webkit-scrollbar {
+   display: none;
+ }
+ 
++.company-timeline[data-diagram-mode='scroll'] .company-timeline-viewport {
++  scrollbar-width: thin;
++}
++
++.company-timeline[data-diagram-mode='scroll'] .company-timeline-viewport::-webkit-scrollbar {
++  display: block;
++  height: 8px;
++}
++
++.company-timeline-scroll-hint {
++  margin: 0 0 10px;
++  color: var(--hh-text-secondary);
++  font-size: .82rem;
++}
++
++.company-timeline-fit-frame {
++  position: relative;
++}
++
++.company-timeline-stage {
++  position: relative;
++  transform-origin: top left;
++}
++
+ .company-timeline-track {
+   position: relative;
+   width: var(--timeline-list-width);
+   min-width: 100%;
+   height: var(--timeline-track-height);
+   box-sizing: border-box;
+   padding: 0;
+   isolation: isolate;
+ }
+ 
+@@ -5089,37 +5242,38 @@ button.scenario-entry {
+ .company-timeline-year {
+   margin-bottom: 9px;
+   color: var(--timeline-node-color);
+   font: 800 1.15rem/1 'DM Mono', monospace;
+   letter-spacing: 0.05em;
+ }
+ 
+ .company-timeline-card strong {
+   max-width: 100%;
+   color: var(--hh-text-primary);
+-  font-size: 1.05rem;
++  font-size: var(--timeline-card-title-size);
+   line-height: 1.35;
+   overflow-wrap: anywhere;
+ }
+ 
+ .company-timeline-description {
+   display: -webkit-box;
+   max-width: 100%;
+   margin-top: 9px;
+   color: var(--hh-text-secondary);
+-  font-size: 0.78rem;
++  font-size: var(--timeline-description-size);
+   line-height: 1.5;
+   overflow: hidden;
+   -webkit-box-orient: vertical;
+   -webkit-line-clamp: 3;
+ }
+ 
++
+ .company-timeline-marker {
+   position: absolute;
+   z-index: 3;
+   left: 50%;
+   width: 116px;
+   height: var(--timeline-marker-height);
+   transform: translateX(-50%);
+   pointer-events: none;
+ }
+ 
+@@ -5208,20 +5362,25 @@ button.scenario-entry {
+     --timeline-upper-y: 10px;
+     --timeline-lower-y: 106px;
+     --timeline-track-height: 286px;
+   }
+ 
+   .company-timeline-card {
+     padding: 22px 28px;
+   }
+ }
+ 
++.company-timeline[data-diagram-layout='compact'] {
++  --timeline-card-title-size: 1.12rem;
++  --timeline-description-size: .9rem;
++}
++
+ @media (max-width: 760px) {
+   .company-timeline {
+     --timeline-card-width: 220px;
+     --timeline-card-height: 180px;
+     --timeline-horizontal-step: 166px;
+     --timeline-list-width: 1548px;
+     --timeline-upper-y: 10px;
+     --timeline-lower-y: 118px;
+     --timeline-track-height: 320px;
+   }
+@@ -5639,10 +5798,1892 @@ button.scenario-entry {
+   color: #FFFFFF;
+ }
+ 
+ .about-editorial-intro-video-overlay span {
+   color: rgba(255, 255, 255, .82);
+ }
+ 
+ .about-editorial-intro-video-overlay strong {
+   color: #FFFFFF;
+ }
++
++/* Task 1: phone shell adaptation. Desktop rules above remain unchanged. */
++@media (max-width: 900px) {
++  :root {
++    --hh-mobile-header-height: calc(68px + env(safe-area-inset-top, 0px));
++  }
++
++  html.home-scroll-lock {
++    scroll-snap-type: none;
++  }
++
++  .home-main {
++    min-height: 0 !important;
++  }
++
++  .home-main > section:not(.hero-stage) {
++    min-height: auto;
++  }
++
++  .hero-stage {
++    min-height: 100vh;
++    min-height: 100svh;
++  }
++
++  .hero-copy h1 {
++    font-size: clamp(34px, 10vw, 40px);
++  }
++
++  .hero-actions .button-fill {
++    height: 52px;
++    min-height: 52px;
++  }
++
++  .hero-entries {
++    right: 20px;
++    bottom: 20px;
++    left: 20px;
++    min-width: 0;
++    overflow-x: clip;
++    grid-template-columns: repeat(4, minmax(0, 1fr));
++  }
++
++  .hero-entry {
++    min-width: 0;
++    overflow: hidden;
++  }
++
++  .hero-entry small {
++    display: none;
++  }
++
++  .site-header {
++    height: var(--hh-mobile-header-height);
++    min-height: var(--hh-mobile-header-height);
++    padding: 0 16px;
++    padding-top: env(safe-area-inset-top, 0px);
++  }
++
++  .site-header .header-brand-mark {
++    width: clamp(180px, 48vw, 195px);
++  }
++
++  .menu-button {
++    min-width: 44px;
++    min-height: 44px;
++  }
++
++  .site-header > nav {
++    position: fixed;
++    top: var(--hh-mobile-header-height);
++    right: 0;
++    left: 0;
++    width: 100vw;
++    max-width: 100vw;
++    height: calc(100svh - var(--hh-mobile-header-height));
++    max-height: calc(100svh - var(--hh-mobile-header-height));
++    padding: 18px 20px max(24px, env(safe-area-inset-bottom, 0px));
++    overflow-x: clip;
++    overflow-y: auto;
++    visibility: hidden;
++    pointer-events: none;
++    opacity: 0;
++    transform: translateY(-8px);
++    transition:
++      opacity 300ms var(--hh-ease-standard),
++      transform 300ms var(--hh-ease-standard),
++      visibility 0s linear 300ms;
++  }
++
++  .site-header > nav.open {
++    visibility: visible;
++    pointer-events: auto;
++    opacity: 1;
++    transform: translateY(0);
++    transition:
++      opacity 300ms var(--hh-ease-standard),
++      transform 300ms var(--hh-ease-standard),
++      visibility 0s linear 0s;
++  }
++
++  @supports not (height: 100svh) {
++    .site-header > nav {
++      height: calc(100vh - var(--hh-mobile-header-height));
++      max-height: calc(100vh - var(--hh-mobile-header-height));
++    }
++  }
++
++  .site-header > nav > a,
++  .site-header > nav .nav-item > a,
++  .site-header > nav .nav-submenu a {
++    min-height: 48px;
++  }
++
++  .site-header > nav > a,
++  .site-header > nav .nav-item > a {
++    padding: 14px 14px;
++  }
++
++  .site-header > nav .nav-submenu a {
++    padding: 12px 14px !important;
++  }
++
++  .home-main > .brand-stats,
++  .home-main > .products-hero,
++  .home-main > .market-network,
++  .home-main > .news-highlights {
++    min-height: auto;
++    padding: 64px 20px;
++  }
++
++  .home-main > .brand-stats .brand-stats-media {
++    height: 260px;
++    min-height: 260px;
++  }
++
++  .home-main > .products-hero {
++    display: flex;
++    flex-direction: column;
++    gap: 24px;
++  }
++
++  .home-main > .products-hero .products-hero-copy {
++    position: static;
++    width: auto;
++    margin: 0;
++    padding: 0;
++    text-align: left;
++  }
++
++  .home-main > .products-hero .products-hero-rail {
++    position: relative;
++    inset: auto;
++    grid-template-columns: repeat(3, minmax(0, 1fr));
++    min-width: 0;
++    overflow-x: clip;
++    overflow-y: visible;
++  }
++
++  .home-main > .products-hero .products-hero-entry {
++    min-height: 230px;
++    padding: 32px 14px 24px;
++  }
++
++  .home-main > .products-hero .products-hero-entry-content,
++  .home-main > .products-hero .products-hero-entry-arrow {
++    transform: none;
++  }
++
++  .home-main > .products-hero .products-hero-entry p {
++    position: static;
++    width: auto;
++    max-width: 14em;
++    margin-top: 10px;
++    color: currentColor;
++    opacity: 1;
++    transform: none;
++  }
++
++  .home-main > .products-hero .products-hero-entry-arrow {
++    position: static;
++    margin-top: auto;
++    align-self: flex-end;
++  }
++
++  .home-main > .market-network {
++    overflow-x: clip;
++  }
++
++  .home-main > .news-highlights {
++    overflow-x: clip;
++  }
++
++  .home-main > .news-highlights .news-desk-lead,
++  .home-main > .news-highlights .news-desk-timeline {
++    min-height: 300px;
++  }
++
++  .site-footer {
++    min-height: auto;
++    padding: 64px 20px 0;
++    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
++  }
++
++  .site-footer .footer-main {
++    min-height: 0;
++    padding-bottom: 64px;
++  }
++
++  .hero-image {
++    transition:
++      opacity 300ms var(--hh-ease-standard),
++      transform 360ms var(--hh-ease-standard);
++  }
++}
++
++@media (max-width: 700px) {
++  .hero-stage {
++    min-height: 100vh;
++    min-height: 100svh;
++    align-items: flex-start;
++  }
++
++  .hero-copy {
++    width: auto;
++    margin: calc(var(--hh-mobile-header-height) + 24px) 20px 0;
++  }
++
++  .hero-copy h1 {
++    font-size: clamp(34px, 10vw, 40px);
++  }
++
++  .hero-actions {
++    margin-top: 20px;
++  }
++
++  .hero-actions .button-fill {
++    height: 52px;
++    min-height: 52px;
++    padding: 0 18px;
++  }
++
++  .hero-entries {
++    right: 20px;
++    bottom: 20px;
++    left: 20px;
++    min-width: 0;
++    overflow-x: clip;
++    grid-template-columns: repeat(4, minmax(0, 1fr));
++  }
++
++  .hero-entry {
++    min-width: 0;
++    min-height: 82px;
++    padding: 14px 8px;
++    overflow: hidden;
++  }
++
++  .hero-entry strong {
++    overflow: hidden;
++    font-size: clamp(13px, 3.6vw, 16px);
++    white-space: nowrap;
++    text-overflow: ellipsis;
++  }
++
++  .hero-entry small {
++    display: none;
++  }
++
++  .home-main > .products-hero .products-hero-rail {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++
++  .home-main > .products-hero .products-hero-entry {
++    min-height: 210px;
++    padding: 24px 10px 18px;
++  }
++
++  .home-main > .products-hero .products-hero-entry p {
++    font-size: 11px;
++  }
++
++  .home-main > .news-highlights .news-desk-lead,
++  .home-main > .news-highlights .news-desk-timeline {
++    min-height: 260px;
++  }
++}
++
++/* Mobile site redesign: reference-informed, native-scroll, phone-first. */
++@media (max-width: 900px) {
++  html,
++  body {
++    width: 100%;
++    max-width: 100%;
++    overflow-x: clip;
++    scroll-snap-type: none !important;
++  }
++
++  body {
++    background: #f6f9fc;
++  }
++
++  .section-pad {
++    padding-left: 20px;
++    padding-right: 20px;
++  }
++
++  .home-main,
++  .internal-page,
++  .about-editorial,
++  .honors-page {
++    min-width: 0;
++    max-width: 100%;
++    overflow: clip visible;
++  }
++
++  .home-main > section:not(.hero-stage),
++  .internal-page > section,
++  .internal-page > div,
++  .about-editorial > .about-editorial-section,
++  .honors-page > .honors-screen {
++    min-height: auto;
++    scroll-snap-align: none;
++    scroll-snap-stop: normal;
++  }
++
++  .home-main > section:not(.hero-stage) {
++    min-height: auto;
++  }
++
++  .site-header {
++    z-index: 1000;
++    border-bottom: 1px solid rgba(16, 50, 79, 0.1);
++    background: rgba(255, 255, 255, 0.96);
++    box-shadow: 0 8px 24px rgba(16, 50, 79, 0.08);
++    backdrop-filter: blur(14px);
++  }
++
++  .site-header > nav {
++    background: #ffffff;
++  }
++
++  .site-header--hero:not(.site-header--compact) .header-brand-mark img,
++  .site-header--page-hero:not(.site-header--compact) .header-brand-mark img {
++    filter: none;
++  }
++
++  .site-header--hero .menu-button,
++  .site-header--page-hero:not(.site-header--compact) .menu-button {
++    color: var(--hh-blue-500);
++  }
++
++  .site-header > nav > a,
++  .site-header > nav .nav-item > a {
++    color: var(--hh-text-primary);
++    border-bottom: 1px solid rgba(16, 50, 79, 0.08);
++  }
++
++  .site-header > nav .nav-submenu {
++    min-height: 0;
++    grid-template-columns: 1fr;
++    align-content: start;
++    gap: 0;
++    padding: 4px 0 10px 14px;
++    background: #f4f8fb;
++  }
++
++  .site-header > nav .nav-item--has-submenu:hover .nav-submenu,
++  .site-header > nav .nav-item--has-submenu:focus-within .nav-submenu {
++    transform: none !important;
++  }
++
++  .hero-stage {
++    height: min(82vh, 700px);
++    min-height: min(82vh, 700px);
++    padding-top: var(--hh-mobile-header-height);
++    align-items: flex-start;
++    overflow: hidden;
++  }
++
++  .home-main > .hero-stage {
++    height: min(82vh, 700px);
++    min-height: min(82vh, 700px);
++  }
++
++  .hero-media::after {
++    content: '';
++    position: absolute;
++    inset: 0;
++    background: linear-gradient(180deg, rgba(4, 30, 55, 0.16) 0%, rgba(4, 30, 55, 0.54) 68%, rgba(4, 30, 55, 0.86) 100%);
++    pointer-events: none;
++  }
++
++  .hero-copy {
++    width: auto;
++    max-width: 34rem;
++    margin: 32px 20px 0;
++    padding: 0;
++  }
++
++  .hero-copy h1 {
++    max-width: 9em;
++    margin: 12px 0;
++    font-size: clamp(34px, 10vw, 44px);
++    line-height: 1.08;
++    letter-spacing: -0.045em;
++  }
++
++  .hero-description {
++    max-width: 31em;
++    font-size: 15px;
++    line-height: 1.75;
++  }
++
++  .hero-entries {
++    right: 20px;
++    bottom: 18px;
++    left: 20px;
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 1px;
++    min-width: 0;
++    overflow: visible;
++    background: rgba(255, 255, 255, 0.2);
++  }
++
++  .hero-entry {
++    min-width: 0;
++    min-height: 64px;
++    padding: 12px 14px;
++    border: 0;
++    background: rgba(8, 42, 72, 0.68);
++    backdrop-filter: blur(8px);
++  }
++
++  .hero-entry strong {
++    font-size: 14px;
++    white-space: normal;
++  }
++
++  .hero-entry small {
++    display: block;
++    margin-top: 3px;
++    overflow: hidden;
++    font-size: 10px;
++    white-space: nowrap;
++    text-overflow: ellipsis;
++  }
++
++  .brand-stats {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 28px;
++    background: #ffffff;
++  }
++
++  .brand-stats-panel {
++    padding: 0;
++  }
++
++  .brand-stats-grid,
++  .about-stats-grid {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0;
++  }
++
++  .brand-stats-media,
++  .about-media {
++    min-height: 240px;
++    height: 240px;
++    order: -1;
++  }
++
++  .home-main > .products-hero,
++  .products-hero {
++    min-height: auto;
++    padding: 64px 20px;
++  }
++
++  .products-hero-copy {
++    position: relative;
++    inset: auto;
++    width: 100%;
++    max-width: 40rem;
++    margin: 0 0 28px;
++    padding: 0;
++    text-align: left;
++  }
++
++  .products-hero-copy h2 {
++    font-size: clamp(31px, 8.5vw, 42px);
++  }
++
++  .products-hero-rail {
++    position: relative;
++    inset: auto;
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    min-width: 0;
++    gap: 10px;
++    overflow: visible;
++  }
++
++  .products-hero-entry {
++    min-height: 184px;
++    padding: 22px 14px 16px;
++    border: 1px solid rgba(255, 255, 255, 0.18);
++  }
++
++  .products-hero-entry p {
++    display: -webkit-box;
++    overflow: hidden;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++  }
++
++  .news-desk-layout {
++    grid-template-columns: 1fr;
++    grid-template-rows: auto;
++    gap: 14px;
++  }
++
++  .news-desk-lead,
++  .news-desk-timeline {
++    min-height: 280px;
++  }
++
++  .news-desk-event-strip {
++    grid-column: auto;
++  }
++
++  .page-hero-screen {
++    min-height: 0;
++    height: auto !important;
++    padding-top: var(--hh-mobile-header-height);
++  }
++
++  .page-hero {
++    height: clamp(360px, 105vw, 460px) !important;
++    min-height: clamp(360px, 105vw, 460px);
++  }
++
++  .page-hero-copy {
++    right: 20px;
++    bottom: 42px;
++    left: 20px;
++    width: auto;
++    max-width: 28rem;
++  }
++
++  .page-hero-copy h1 {
++    font-size: clamp(34px, 9vw, 40px);
++    letter-spacing: -0.045em;
++  }
++
++  .page-hero-description {
++    max-width: 28em;
++    font-size: 14px;
++    line-height: 1.65;
++  }
++
++  .about-editorial-section {
++    padding-top: 52px;
++    padding-bottom: 52px;
++  }
++
++  .about-editorial-intro-layout {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 28px;
++  }
++
++  .about-editorial-intro-body {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 16px;
++  }
++
++  .about-editorial-intro-body p {
++    margin: 0;
++    font-size: 15px;
++    line-height: 1.85;
++  }
++
++  .about-editorial-intro-video {
++    min-height: 260px;
++    order: -1;
++  }
++
++  .company-timeline-heading {
++    margin-bottom: 0 !important;
++  }
++
++  .company-timeline-scroll-hint,
++  .company-timeline-svg,
++  .company-timeline-marker {
++    display: none;
++  }
++
++  .company-timeline-viewport {
++    width: 100%;
++    margin: 0;
++    padding: 0;
++    overflow: visible;
++    scroll-snap-type: none;
++  }
++
++  .company-timeline-fit-frame,
++  .company-timeline-stage,
++  .company-timeline-track {
++    width: 100% !important;
++    min-width: 0 !important;
++    height: auto !important;
++    transform: none !important;
++  }
++
++  .company-timeline-track {
++    top: 0 !important;
++  }
++
++  .company-timeline-list {
++    position: relative;
++    display: grid;
++    grid-template-columns: minmax(0, 1fr);
++    gap: 18px;
++    width: 100%;
++    height: auto;
++    box-sizing: border-box;
++    padding-left: 20px;
++  }
++
++  .company-timeline-list::before {
++    content: '';
++    position: absolute;
++    top: 12px;
++    bottom: 12px;
++    left: 7px;
++    width: 2px;
++    background: linear-gradient(var(--hh-blue-500), #7fc8ed);
++  }
++
++  .company-timeline-item,
++  .company-timeline-item.is-bottom {
++    position: relative;
++    top: auto;
++    left: auto;
++    width: 100%;
++    height: auto;
++    min-height: 0;
++  }
++
++  .company-timeline-item::before {
++    content: '';
++    position: absolute;
++    top: 24px;
++    left: -17px;
++    width: 10px;
++    height: 10px;
++    border: 2px solid #ffffff;
++    border-radius: 50%;
++    background: var(--timeline-node-color, var(--hh-blue-500));
++    box-shadow: 0 0 0 2px var(--timeline-node-color, var(--hh-blue-500));
++  }
++
++  .company-timeline-card,
++  .company-timeline-item.is-bottom .company-timeline-card {
++    position: relative;
++    top: auto;
++    left: auto;
++    align-items: flex-start;
++    width: min(320px, 100%) !important;
++    max-width: 320px;
++    min-width: min(300px, 100%);
++    height: auto;
++    min-height: 132px;
++    padding: 20px clamp(28px, 8vw, 38px) !important;
++    clip-path: polygon(15% 0, 85% 0, 100% 50%, 85% 100%, 15% 100%, 0 50%);
++    border-left: 1px solid rgba(51, 126, 204, 0.12);
++    border-radius: 0;
++    text-align: left;
++  }
++
++  .company-timeline-description {
++    display: block;
++    overflow: visible;
++    -webkit-line-clamp: unset;
++  }
++
++  .organization-chart-scroll-hint,
++  .organization-chart-lines,
++  .organization-chart-direct-label {
++    display: none;
++  }
++
++  .organization-chart-viewport {
++    width: 100%;
++    min-height: 0;
++    margin: 0;
++    overflow: visible;
++  }
++
++  .organization-chart-fit-frame,
++  .organization-chart-canvas {
++    width: 100% !important;
++    min-width: 0 !important;
++    height: auto !important;
++    min-height: 0 !important;
++    transform: none !important;
++  }
++
++  .organization-chart-nodes {
++    position: relative;
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 10px;
++    width: 100%;
++    margin: 0;
++    padding: 0;
++  }
++
++  .organization-chart-node {
++    position: relative !important;
++    inset: auto !important;
++    width: auto !important;
++    min-width: 0;
++    height: auto !important;
++    transform: none !important;
++  }
++
++  .organization-chart-node.is-level-0,
++  .organization-chart-node.is-level-1,
++  .organization-chart-node.is-level-2 {
++    grid-column: 1 / -1;
++  }
++
++  .organization-chart-node.is-major {
++    grid-column: 1 / -1;
++  }
++
++  .organization-chart-node.is-department,
++  .organization-chart-node.is-direct {
++    grid-column: span 1;
++  }
++
++  .organization-chart-card {
++    min-height: 58px;
++    height: 100%;
++    padding: 14px 10px;
++    font-size: 13px;
++    white-space: normal !important;
++  }
++
++  .production-capacity-table-wrap {
++    width: 100%;
++    overflow: visible;
++  }
++
++  .production-capacity-table {
++    width: 100%;
++    min-width: 0;
++    table-layout: fixed;
++    font-size: 11px;
++  }
++
++  .production-capacity-table th,
++  .production-capacity-table td {
++    padding: 10px 6px;
++    overflow-wrap: anywhere;
++  }
++
++  .production-equipment-toolbar,
++  .production-equipment-dots {
++    display: none;
++  }
++
++  .production-equipment-stage {
++    width: 100%;
++    min-height: 0;
++    overflow: visible;
++    touch-action: auto;
++  }
++
++  .production-equipment-track {
++    display: block;
++    width: 100%;
++    transform: none !important;
++  }
++
++  .production-equipment-page {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 12px;
++    width: 100%;
++    min-width: 0;
++    margin-bottom: 12px;
++  }
++
++  .production-equipment-card {
++    min-width: 0;
++    padding: 0;
++  }
++
++  .production-equipment-image {
++    min-height: 0;
++    aspect-ratio: 4 / 3;
++  }
++
++  .production-equipment-card h3 {
++    padding: 12px 10px 4px;
++    font-size: 13px;
++    line-height: 1.45;
++  }
++
++  .production-equipment-card p {
++    padding: 0 10px 12px;
++    font-size: 11px;
++  }
++
++  .equipment-lightbox {
++    padding: max(16px, env(safe-area-inset-top, 0px)) 12px max(16px, env(safe-area-inset-bottom, 0px));
++  }
++
++  .equipment-lightbox-panel {
++    width: 100%;
++    max-height: calc(100svh - 32px);
++  }
++
++  .product-system,
++  .application-scenarios,
++  .market-network,
++  .market-partners,
++  .market-projects,
++  .market-project-archive,
++  .internal-body,
++  .honors-screen,
++  .contact-screen {
++    min-height: auto;
++    padding-top: 64px;
++    padding-bottom: 64px;
++  }
++
++  .product-scenario-nav {
++    position: relative;
++    top: auto;
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 8px;
++    width: 100%;
++    overflow: visible;
++  }
++
++  .internal-page--products .product-scenario-nav {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    width: 100%;
++    margin: 0;
++    overflow: visible;
++  }
++
++  .product-scenario-nav-item {
++    min-width: 0;
++    min-height: 52px;
++    padding: 10px;
++    white-space: normal;
++  }
++
++  .product-center-heading,
++  .product-catalog-heading {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 16px;
++  }
++
++  .product-catalog-grid {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 14px;
++  }
++
++  .application-scenarios-grid {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 10px;
++  }
++
++  .scenario-entry {
++    min-height: 200px;
++    padding: 18px 12px;
++  }
++
++  .scenario-entry p {
++    display: none;
++  }
++
++  .market-network-layout {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 28px;
++    transform: none;
++  }
++
++  .market-network-content {
++    order: 1;
++  }
++
++  .market-map-panel {
++    order: 2;
++    width: 100%;
++    transform: none !important;
++  }
++
++  .market-map-canvas {
++    width: 100%;
++    max-width: 100%;
++    margin: 0;
++  }
++
++  .market-route-flow {
++    grid-template-columns: auto 1fr auto;
++  }
++
++  .market-route-flow-node--overseas,
++  .market-route-flow-line:last-of-type {
++    display: none;
++  }
++
++  .market-partner-logo-sheet img {
++    width: 100%;
++    height: auto;
++  }
++
++  .market-project-featured,
++  .market-project-archive-layout {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 24px;
++  }
++
++  .market-project-group-tabs {
++    display: flex;
++    gap: 8px;
++    max-width: 100%;
++    overflow-x: auto;
++    scroll-snap-type: none;
++  }
++
++  .market-project-list {
++    padding-left: 0;
++  }
++
++  .internal-page--news .internal-body {
++    padding-right: 20px;
++    padding-left: 20px;
++  }
++
++  .internal-page--news .news-archive-tabs {
++    position: sticky;
++    top: var(--hh-mobile-header-height);
++    z-index: 5;
++    min-height: 56px;
++  }
++
++  .internal-page--news .news-archive-list {
++    gap: 18px;
++    margin-top: 28px;
++  }
++
++  .news-archive-card,
++  .internal-page--news .news-archive-card {
++    grid-template-columns: 1fr;
++    gap: 0;
++    min-height: 0;
++    padding: 0;
++    overflow: hidden;
++    background: #ffffff;
++  }
++
++  .internal-page--news .news-archive-media {
++    order: -1;
++    width: 100%;
++    aspect-ratio: 16 / 9;
++  }
++
++  .internal-page--news .news-archive-copy {
++    padding: 22px 20px 24px;
++  }
++
++  .internal-page--news .news-archive-copy h2 {
++    margin-bottom: 14px;
++    font-size: 22px;
++  }
++
++  .honors-screen {
++    overflow: visible;
++  }
++
++  .honors-page .honors-stage {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 14px;
++    min-height: 420px;
++    height: auto !important;
++    overflow: visible;
++    perspective: none;
++  }
++
++  .honors-stage-light,
++  .honors-stage-platform,
++  .honors-stage-arrow {
++    display: none;
++  }
++
++  .honors-page .honors-stage-item,
++  .honors-page .honors-stage-item.is-prev,
++  .honors-page .honors-stage-item.is-active,
++  .honors-page .honors-stage-item.is-next,
++  .honors-page .honors-stage-item.is-hidden {
++    position: relative !important;
++    inset: auto !important;
++    display: flex;
++    width: 100% !important;
++    height: auto !important;
++    min-height: 240px;
++    opacity: 1 !important;
++    visibility: visible !important;
++    pointer-events: auto !important;
++    transform: none !important;
++  }
++
++  .honors-page .honors-stage-item:first-of-type {
++    grid-column: 1 / -1;
++    min-height: 320px;
++  }
++
++  .honors-stage-frame {
++    width: 100%;
++    height: auto;
++    min-height: 210px;
++  }
++
++  .honors-page .honors-stage-name {
++    display: block;
++    max-width: 100%;
++    opacity: 1;
++    transform: none;
++    white-space: normal;
++  }
++
++  .contact-overview-content,
++  .contact-message-layout {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 24px;
++  }
++
++  .contact-methods-grid {
++    display: grid;
++    grid-template-columns: 1fr;
++    gap: 10px;
++  }
++
++  .contact-method-card {
++    min-height: 0;
++    padding: 20px;
++  }
++
++  .contact-map-section,
++  .contact-embedded-map,
++  .contact-embedded-map iframe {
++    width: 100%;
++    max-width: 100%;
++  }
++
++  .contact-embedded-map iframe {
++    min-height: 320px;
++  }
++
++  .contact-message-form {
++    grid-template-columns: 1fr;
++  }
++
++  .contact-message-form-wide,
++  .contact-message-submit,
++  .contact-message-status {
++    grid-column: 1;
++    width: 100%;
++  }
++
++  .footer-main {
++    grid-template-columns: 1fr;
++    gap: 36px;
++  }
++
++  .footer-links {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 28px 16px;
++  }
++
++  .footer-bottom {
++    align-items: flex-start;
++    flex-direction: column;
++    gap: 8px;
++  }
++
++  /* Component-scoped rules must not restore desktop rails inside the phone flow. */
++  .products-hero-rail {
++    position: relative !important;
++    inset: auto !important;
++    display: grid !important;
++    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
++    width: 100% !important;
++    min-width: 0 !important;
++    height: auto !important;
++    overflow: visible !important;
++  }
++
++  .organization-chart-viewport {
++    overflow: visible !important;
++    margin-right: 0 !important;
++    padding-right: 0 !important;
++  }
++
++  .organization-chart-nodes {
++    position: relative !important;
++  }
++
++  .production-capacity-table-wrap {
++    overflow: visible !important;
++    overflow-x: visible !important;
++  }
++
++  .production-capacity-table {
++    width: 100% !important;
++    min-width: 0 !important;
++  }
++
++  .production-equipment-stage {
++    overflow: visible !important;
++  }
++
++  .production-equipment-track {
++    display: block !important;
++    width: 100% !important;
++  }
++
++  .production-equipment-page {
++    flex: none !important;
++    width: 100% !important;
++  }
++
++  .market-map-canvas {
++    height: auto !important;
++    aspect-ratio: 6849 / 8073;
++    overflow: hidden !important;
++  }
++
++  .market-map-sheet {
++    width: 100% !important;
++    height: 100% !important;
++  }
++}
++
++@media (max-width: 430px) {
++  .hero-stage {
++    height: min(82vh, 700px);
++    min-height: min(82vh, 700px);
++  }
++
++  .hero-copy {
++    margin-top: 24px;
++  }
++
++  .hero-actions {
++    margin-top: 16px;
++  }
++
++  .hero-entry {
++    min-height: 60px;
++    padding: 10px 12px;
++  }
++
++  .about-editorial-section-label b,
++  .market-section-heading h2,
++  .honors-gallery-heading h2,
++  .contact-page-heading h2 {
++    font-size: clamp(30px, 9vw, 38px);
++  }
++
++  .company-timeline-heading h2,
++  .organization-chart-heading h2,
++  .production-capacity-heading h2,
++  .production-equipment-heading h2 {
++    font-size: clamp(32px, 8.5vw, 36px);
++  }
++
++  .production-equipment-page,
++  .application-scenarios-grid,
++  .honors-stage {
++    gap: 8px;
++  }
++
++  .footer-links {
++    grid-template-columns: 1fr;
++  }
++}
++
++@media (max-width: 360px) {
++  .company-timeline-heading p {
++    max-width: 280px;
++    font-size: 13px;
++    line-height: 1.5;
++    white-space: nowrap;
++  }
++}
++
++/* Mobile history: keep the hexagonal milestone language, but make the rail readable. */
++@media (max-width: 700px) {
++  .company-timeline-heading {
++    margin-bottom: 18px !important;
++  }
++
++  .company-timeline-heading h2 {
++    margin-top: 6px;
++    font-size: clamp(32px, 8.5vw, 38px);
++    letter-spacing: -0.035em;
++  }
++
++  .company-timeline-heading p {
++    max-width: 34ch;
++    font-size: 14px;
++    line-height: 1.65;
++  }
++
++  .company-timeline-scroll-hint,
++  .company-timeline-svg {
++    display: none;
++  }
++
++  .company-timeline-list {
++    gap: 24px;
++    padding-left: 30px;
++  }
++
++  .company-timeline-list::before {
++    top: 18px;
++    bottom: 18px;
++    left: 10px;
++    width: 2px;
++    background: linear-gradient(180deg, var(--hh-blue-500), #7fc8ed 82%, rgba(127, 200, 237, 0));
++  }
++
++  .company-timeline-item,
++  .company-timeline-item.is-bottom {
++    padding-left: 0;
++  }
++
++  .company-timeline-item.is-bottom .company-timeline-card {
++    margin-left: 12px;
++  }
++
++  .company-timeline-item::before {
++    display: none;
++  }
++
++  .company-timeline-card,
++  .company-timeline-item.is-bottom .company-timeline-card {
++    width: min(320px, calc(100vw - 56px)) !important;
++    min-width: 0;
++    min-height: 128px;
++    padding: 18px 24px !important;
++    align-items: flex-start;
++    justify-content: center;
++    clip-path: polygon(11% 0, 89% 0, 100% 50%, 89% 100%, 11% 100%, 0 50%);
++    text-align: left;
++    transition: transform 240ms var(--hh-ease-standard), box-shadow 240ms var(--hh-ease-standard);
++  }
++
++  .company-timeline-card:hover,
++  .company-timeline-card:focus-visible,
++  .company-timeline-item.is-bottom .company-timeline-card:hover,
++  .company-timeline-item.is-bottom .company-timeline-card:focus-visible {
++    transform: translateY(-2px);
++  }
++
++  .company-timeline-year {
++    margin-bottom: 7px;
++    font-size: 1.25rem;
++    letter-spacing: 0.04em;
++  }
++
++  .company-timeline-card strong {
++    font-size: 1rem;
++    line-height: 1.35;
++  }
++
++  .company-timeline-description {
++    margin-top: 7px;
++    font-size: .8rem;
++    line-height: 1.55;
++  }
++
++  .company-timeline-marker {
++    display: block;
++    top: 20px !important;
++    left: -28px;
++    width: 16px;
++    height: 16px;
++    transform: none;
++  }
++
++  .company-timeline-marker-text,
++  .company-timeline-marker-connector {
++    display: none;
++  }
++
++  .company-timeline-marker-ring {
++    top: 0;
++    left: 0;
++    width: 16px;
++    height: 16px;
++    border-width: 2px;
++    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), 0 0 0 5px color-mix(in srgb, var(--timeline-node-color) 30%, transparent);
++  }
++}
++
++@media (max-width: 360px) {
++  .company-timeline-list {
++    gap: 20px;
++    padding-left: 26px;
++  }
++
++  .company-timeline-item.is-bottom .company-timeline-card {
++    margin-left: 6px;
++  }
++
++  .company-timeline-card,
++  .company-timeline-item.is-bottom .company-timeline-card {
++    width: calc(100vw - 48px) !important;
++    padding-right: 20px !important;
++    padding-left: 20px !important;
++  }
++
++  .company-timeline-marker {
++    left: -24px;
++  }
++}
++
++/* Mobile history parity: preserve the desktop timeline composition and expose it through native horizontal scrolling. */
++@media (max-width: 700px) {
++  .company-timeline-viewport {
++    width: 100%;
++    overflow-x: auto;
++    overflow-y: hidden;
++    padding: 0 0 12px;
++    scroll-snap-type: x proximity;
++    scrollbar-width: thin;
++  }
++
++  .company-timeline-viewport::-webkit-scrollbar {
++    display: block;
++    height: 6px;
++  }
++
++  .company-timeline-fit-frame {
++    width: max(var(--timeline-list-width), 100%) !important;
++    height: calc(var(--timeline-marker-height) * 2 + var(--timeline-track-height)) !important;
++  }
++
++  .company-timeline-stage {
++    width: var(--timeline-list-width) !important;
++    height: calc(var(--timeline-marker-height) * 2 + var(--timeline-track-height)) !important;
++    transform: none !important;
++  }
++
++  .company-timeline-track {
++    width: var(--timeline-list-width) !important;
++    min-width: var(--timeline-list-width) !important;
++    height: var(--timeline-track-height) !important;
++    top: var(--timeline-marker-height) !important;
++  }
++
++  .company-timeline-svg {
++    display: block;
++  }
++
++  .company-timeline-list {
++    display: block;
++    width: var(--timeline-list-width) !important;
++    height: 100% !important;
++    padding: 0;
++  }
++
++  .company-timeline-item,
++  .company-timeline-item.is-bottom {
++    position: absolute;
++    width: var(--timeline-card-width);
++    height: var(--timeline-card-height);
++    padding-left: 0;
++    margin-left: 0;
++  }
++
++  .company-timeline-item.is-bottom .company-timeline-card {
++    margin-left: 0;
++  }
++
++  .company-timeline-card,
++  .company-timeline-item.is-bottom .company-timeline-card {
++    width: var(--timeline-card-width) !important;
++    min-width: 0;
++    min-height: 0;
++    height: var(--timeline-card-height);
++    padding: 20px 26px !important;
++    align-items: center;
++    justify-content: center;
++    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
++    text-align: center;
++  }
++
++  .company-timeline-description {
++    display: -webkit-box;
++    overflow: hidden;
++    -webkit-line-clamp: 3;
++  }
++
++  .company-timeline-marker {
++    display: block;
++    left: 50%;
++    width: 116px;
++    height: var(--timeline-marker-height);
++    transform: translateX(-50%);
++  }
++
++  .company-timeline-marker-text,
++  .company-timeline-marker-ring,
++  .company-timeline-marker-connector {
++    display: block;
++  }
++}
++
++/* Final mobile history mode: vertical reading flow; desktop stays horizontal above this breakpoint. */
++@media (max-width: 700px) {
++  .company-timeline-viewport {
++    width: 100%;
++    overflow: visible;
++    padding: 0;
++    scroll-snap-type: none;
++  }
++
++  .company-timeline-viewport::-webkit-scrollbar {
++    display: none;
++  }
++
++  .company-timeline-fit-frame,
++  .company-timeline-stage,
++  .company-timeline-track {
++    width: 100% !important;
++    min-width: 0 !important;
++    height: auto !important;
++    transform: none !important;
++  }
++
++  .company-timeline-list {
++    display: grid;
++    grid-template-columns: minmax(0, 1fr);
++    gap: 22px;
++    width: 100% !important;
++    height: auto !important;
++    padding-left: 30px;
++  }
++
++  .company-timeline-list::before {
++    top: 18px;
++    bottom: 18px;
++    left: 11px;
++    width: 2px;
++    background: linear-gradient(180deg, var(--hh-blue-500), #7fc8ed 84%, rgba(127, 200, 237, 0));
++  }
++
++  .company-timeline-item,
++  .company-timeline-item.is-bottom {
++    position: relative;
++    top: auto;
++    left: auto;
++    width: 100%;
++    height: auto;
++    min-height: 128px;
++    padding-left: 0;
++    margin-left: 0;
++  }
++
++  .company-timeline-item.is-bottom .company-timeline-card {
++    margin-left: 12px;
++  }
++
++  .company-timeline-svg {
++    display: none;
++  }
++
++  .company-timeline-card,
++  .company-timeline-item.is-bottom .company-timeline-card {
++    position: relative;
++    top: auto;
++    left: auto;
++    width: min(320px, calc(100vw - 56px)) !important;
++    min-width: 0;
++    height: auto;
++    min-height: 128px;
++    padding: 18px 24px !important;
++    align-items: flex-start;
++    justify-content: center;
++    clip-path: polygon(11% 0, 89% 0, 100% 50%, 89% 100%, 11% 100%, 0 50%);
++    text-align: left;
++    transform: none;
++  }
++
++  .company-timeline-card:hover,
++  .company-timeline-card:focus-visible,
++  .company-timeline-item.is-bottom .company-timeline-card:hover,
++  .company-timeline-item.is-bottom .company-timeline-card:focus-visible {
++    transform: translateY(-2px);
++  }
++
++  .company-timeline-year {
++    margin-bottom: 7px;
++    font-size: 1.25rem;
++  }
++
++  .company-timeline-card strong {
++    font-size: 1rem;
++    line-height: 1.35;
++  }
++
++  .company-timeline-description {
++    display: -webkit-box;
++    margin-top: 7px;
++    overflow: hidden;
++    font-size: .8rem;
++    line-height: 1.55;
++    -webkit-line-clamp: 3;
++  }
++
++  .company-timeline-marker {
++    display: block;
++    top: 22px !important;
++    left: -27px;
++    width: 16px;
++    height: 16px;
++    transform: none;
++  }
++
++  .company-timeline-marker-text,
++  .company-timeline-marker-connector {
++    display: none;
++  }
++
++  .company-timeline-marker-ring {
++    top: 0;
++    left: 0;
++    width: 16px;
++    height: 16px;
++    border-width: 2px;
++    box-shadow: 0 0 0 3px rgba(255, 255, 255, .9), 0 0 0 5px rgba(51, 126, 204, .22);
++  }
++}
++
++@media (max-width: 360px) {
++  .company-timeline-list {
++    gap: 20px;
++    padding-left: 26px;
++  }
++
++  .company-timeline-item.is-bottom .company-timeline-card {
++    margin-left: 6px;
++  }
++
++  .company-timeline-card,
++  .company-timeline-item.is-bottom .company-timeline-card {
++    width: calc(100vw - 48px) !important;
++    padding-right: 20px !important;
++    padding-left: 20px !important;
++  }
++
++  .company-timeline-marker {
++    left: -23px;
++  }
++}
++
++/* About option B: mobile information architecture. Desktop diagrams remain unchanged. */
++.about-mobile-section-index,
++.company-timeline-mobile,
++.organization-chart-mobile,
++.about-profile-toggle {
++  display: none;
++}
++
++.about-profile-details {
++  display: contents;
++}
++
++.about-profile-details[hidden] {
++  display: none;
++}
++
++@media (max-width: 900px) {
++  html:has(.about-editorial) {
++    scroll-behavior: smooth;
++  }
++
++  .about-mobile-section-index {
++    position: sticky;
++    top: var(--hh-mobile-header-height, calc(68px + env(safe-area-inset-top, 0px)));
++    z-index: 900;
++    display: block;
++    width: 100%;
++    height: 48px;
++    border-bottom: 1px solid rgba(51, 126, 204, .16);
++    background: rgba(255, 255, 255, .97);
++    backdrop-filter: blur(12px);
++  }
++
++  .about-mobile-section-index-track {
++    display: flex;
++    height: 100%;
++    padding: 0 16px;
++    overflow-x: auto;
++    overscroll-behavior-inline: contain;
++    scrollbar-width: none;
++  }
++
++  .about-mobile-section-index-track::-webkit-scrollbar {
++    display: none;
++  }
++
++  .about-mobile-section-index a {
++    display: inline-flex;
++    flex: 0 0 auto;
++    align-items: center;
++    min-height: 44px;
++    padding: 2px 12px 0;
++    border-bottom: 2px solid transparent;
++    color: var(--hh-text-secondary);
++    font-size: 13px;
++    font-weight: 600;
++    text-decoration: none;
++    white-space: nowrap;
++  }
++
++  .about-mobile-section-index a[aria-current='location'] {
++    border-bottom-color: var(--hh-blue-500);
++    color: var(--hh-blue-700);
++  }
++
++  .about-editorial-section {
++    scroll-margin-top: calc(116px + env(safe-area-inset-top, 0px));
++    padding-top: 52px;
++    padding-bottom: 52px;
++  }
++
++  .about-profile-details {
++    display: grid;
++    gap: 16px;
++    transition: opacity 160ms ease;
++  }
++
++  .about-profile-toggle {
++    display: inline-flex;
++    align-items: center;
++    justify-content: center;
++    width: fit-content;
++    min-height: 44px;
++    padding: 8px 16px;
++    border: 1px solid rgba(51, 126, 204, .34);
++    border-radius: 4px;
++    background: #fff;
++    color: var(--hh-blue-700);
++    font: inherit;
++    font-size: 14px;
++    font-weight: 650;
++  }
++
++  .company-timeline-mobile {
++    display: block;
++  }
++
++  .company-timeline-viewport {
++    display: none !important;
++  }
++
++  .company-timeline-mobile-list {
++    margin: 22px 0 0 5px;
++    padding: 0 0 0 18px;
++    border-left: 2px solid rgba(51, 126, 204, .48);
++    list-style: none;
++  }
++
++  .company-timeline-mobile-item {
++    position: relative;
++    padding: 0 0 14px;
++  }
++
++  .company-timeline-mobile-item::before {
++    content: '';
++    position: absolute;
++    top: 22px;
++    left: -24px;
++    width: 10px;
++    height: 10px;
++    border: 2px solid #fff;
++    border-radius: 50%;
++    background: var(--timeline-node-color, var(--hh-blue-500));
++    box-shadow: 0 0 0 2px var(--timeline-node-color, var(--hh-blue-500));
++  }
++
++  .company-timeline-mobile-trigger {
++    display: grid;
++    grid-template-columns: minmax(62px, auto) minmax(0, 1fr) 28px;
++    gap: 10px;
++    align-items: center;
++    width: 100%;
++    min-height: 56px;
++    padding: 8px 10px 8px 12px;
++    border: 0;
++    border-bottom: 1px solid rgba(51, 126, 204, .16);
++    background: transparent;
++    color: var(--hh-text-primary);
++    text-align: left;
++  }
++
++  .company-timeline-mobile-year {
++    color: var(--timeline-node-color, var(--hh-blue-500));
++    font: 800 18px/1 'DM Mono', monospace;
++  }
++
++  .company-timeline-mobile-trigger strong {
++    font-size: 15px;
++    line-height: 1.45;
++  }
++
++  .company-timeline-mobile-indicator {
++    color: var(--hh-blue-500);
++    font-size: 22px;
++    text-align: center;
++  }
++
++  .company-timeline-mobile-panel {
++    padding: 12px 40px 16px 12px;
++    color: var(--hh-text-secondary);
++    font-size: 14px;
++    line-height: 1.75;
++  }
++
++  .company-timeline-mobile-panel p {
++    margin: 0;
++    overflow: visible;
++  }
++
++  .company-timeline-mobile-panel > span {
++    display: block;
++    margin-top: 6px;
++    color: var(--timeline-node-color, var(--hh-blue-500));
++    font-size: 12px;
++  }
++
++  .organization-chart-mobile {
++    display: block;
++  }
++
++  .organization-chart-viewport {
++    display: none !important;
++  }
++
++  .organization-chart-mobile :is(ol, ul) {
++    margin: 0;
++    padding: 0;
++    list-style: none;
++  }
++
++  .organization-chart-mobile-hierarchy {
++    margin-top: 24px !important;
++    padding-left: 18px !important;
++    border-left: 2px solid rgba(51, 126, 204, .48);
++  }
++
++  .organization-chart-mobile-hierarchy :is(ol, ul) {
++    margin: 10px 0 0 12px;
++    padding-left: 16px;
++    border-left: 1px solid rgba(51, 126, 204, .28);
++  }
++
++  .organization-chart-mobile-hierarchy li {
++    position: relative;
++    padding: 5px 0;
++  }
++
++  .organization-chart-mobile-hierarchy li::before {
++    content: '';
++    position: absolute;
++    top: 25px;
++    left: -16px;
++    width: 12px;
++    border-top: 1px solid rgba(51, 126, 204, .42);
++  }
++
++  .organization-chart-mobile-node {
++    display: block;
++    padding: 10px 12px;
++    border-left: 3px solid var(--hh-blue-500);
++    border-radius: 0 4px 4px 0;
++    background: rgba(236, 245, 255, .68);
++    color: var(--hh-blue-700);
++    font-size: 14px;
++    font-weight: 650;
++    line-height: 1.45;
++  }
++
++  .organization-chart-mobile-node.is-chairman,
++  .organization-chart-mobile-node.is-general-manager {
++    background: var(--hh-blue-700);
++    color: #fff;
++  }
++
++  .organization-chart-mobile-direct {
++    margin: 14px 0 4px 12px;
++  }
++
++  .organization-chart-mobile-direct h3 {
++    margin: 0;
++    color: var(--hh-text-secondary);
++    font-size: 12px;
++    font-weight: 700;
++    letter-spacing: .08em;
++  }
++
++  .organization-chart-mobile-direct-list,
++  .organization-chart-mobile-branches {
++    display: grid;
++    gap: 4px;
++  }
++}
++
++@media (max-width: 389px) {
++  .about-editorial .section-pad {
++    padding-left: 16px;
++    padding-right: 16px;
++  }
++}
++
++@media (min-width: 390px) and (max-width: 900px) {
++  .about-editorial .section-pad {
++    padding-left: 20px;
++    padding-right: 20px;
++  }
++
++  .about-mobile-section-index-track {
++    padding-right: 20px;
++    padding-left: 20px;
++  }
++}
++
++@media (min-width: 901px) {
++  .about-profile-toggle {
++    display: none;
++  }
++
++  .about-profile-details {
++    display: contents;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  html:has(.about-editorial) {
++    scroll-behavior: auto;
++  }
++
++  .about-editorial [data-about-reveal] {
++    opacity: 1 !important;
++    transform: none !important;
++    transition: none !important;
++  }
++
++  .about-profile-details {
++    transition: none;
++  }
++}

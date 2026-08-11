@@ -1,6 +1,6 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { createGsapContext, gsap, scrollFadeInAll } from '../animations/gsap.js'
+import { createGsapContext, gsap, prefersReducedMotion, scrollFadeInAll } from '../animations/gsap.js'
 import CompanyTimeline from './CompanyTimeline.vue'
 import OrganizationChart from './OrganizationChart.vue'
 import ProductionCapacity from './ProductionCapacity.vue'
@@ -8,7 +8,28 @@ import ProductionEquipment from './ProductionEquipment.vue'
 import testingEquipmentData from '../data/testingEquipmentData.js'
 
 const rootEl = ref(null)
+const profileExpanded = ref(false)
+const isMobileViewport = ref(window.matchMedia('(max-width: 900px)').matches)
 let ctx = null
+let mobileAboutMedia = null
+let sectionObserver = null
+
+const sectionNavigation = [
+  { id: 'intro', href: '#intro', label: '企业简介' },
+  { id: 'history', href: '#history', label: '发展历程' },
+  { id: 'organization', href: '#organization', label: '组织机构' },
+  { id: 'capacity', href: '#capacity', label: '生产能力' },
+  { id: 'equipment', href: '#equipment', label: '生产设备' },
+  { id: 'testing', href: '#testing', label: '检测设备' },
+]
+const sectionIds = new Set(sectionNavigation.map((item) => item.id))
+
+function sectionIdFromHash() {
+  const id = decodeURIComponent(window.location.hash.slice(1))
+  return sectionIds.has(id) ? id : null
+}
+
+const activeSectionId = ref(sectionIdFromHash() || 'intro')
 
 const profileParagraphs = [
   '武汉市黄鹤电线电缆一厂有限公司（简称“黄鹤线缆”）地处九省通衢湖北省武汉市，始创于1999年，专业从事电线电缆的研发、生产与销售。公司占地面积3.3万平方米，拥有员工120余人，注册资金2亿元，总资产3亿元，年产销规模可达10亿元，制造车间、生产线设备、检验测试设备均达国内先进水平。',
@@ -24,7 +45,34 @@ const qualitySteps = [
   '交付信息确认',
 ]
 
+function syncMobileViewport(event) {
+  isMobileViewport.value = event.matches
+}
+
+function syncActiveSectionFromHash() {
+  const id = sectionIdFromHash()
+  if (id) activeSectionId.value = id
+}
+
+function handleSectionNavigation(event, item) {
+  const targetSection = document.getElementById(item.id)
+  if (!targetSection) return
+
+  event.preventDefault()
+  activeSectionId.value = item.id
+  window.history.pushState(null, '', item.href)
+  targetSection.scrollIntoView({
+    block: 'start',
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+  })
+}
+
 onMounted(async () => {
+  mobileAboutMedia = window.matchMedia('(max-width: 900px)')
+  isMobileViewport.value = mobileAboutMedia.matches
+  mobileAboutMedia.addEventListener('change', syncMobileViewport)
+  window.addEventListener('hashchange', syncActiveSectionFromHash)
+
   ctx = createGsapContext(rootEl.value, () => {
     scrollFadeInAll(
       '.about-editorial-section [data-about-reveal]',
@@ -33,30 +81,63 @@ onMounted(async () => {
     )
   })
 
+  await nextTick()
+  const sections = sectionNavigation
+    .map((item) => document.getElementById(item.id))
+    .filter(Boolean)
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    sectionObserver = new IntersectionObserver((entries) => {
+      const visibleSections = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((first, second) => first.boundingClientRect.top - second.boundingClientRect.top)
+
+      if (visibleSections.length) activeSectionId.value = visibleSections[0].target.id
+    }, {
+      rootMargin: '-116px 0px -62% 0px',
+      threshold: [0, 0.15, 0.5],
+    })
+    sections.forEach((section) => sectionObserver.observe(section))
+  }
+
   if (window.location.hash) {
-    await nextTick()
     await Promise.allSettled([
       document.fonts?.ready,
     ])
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-      const targetSection = document.querySelector(window.location.hash)
-      if (targetSection) {
-        gsap.set(targetSection.querySelectorAll('[data-about-reveal]'), { opacity: 1, y: 0 })
-        targetSection.scrollIntoView({ block: 'start' })
-      }
-    })
+        const targetSection = document.getElementById(sectionIdFromHash())
+        if (targetSection) {
+          gsap.set(targetSection.querySelectorAll('[data-about-reveal]'), { opacity: 1, y: 0 })
+          targetSection.scrollIntoView({ block: 'start' })
+        }
+      })
     })
   }
 })
 
 onBeforeUnmount(() => {
   ctx?.revert()
+  sectionObserver?.disconnect()
+  mobileAboutMedia?.removeEventListener('change', syncMobileViewport)
+  window.removeEventListener('hashchange', syncActiveSectionFromHash)
 })
 </script>
 
 <template>
   <div ref="rootEl" class="about-editorial">
+    <nav class="about-mobile-section-index" aria-label="关于我们章节">
+      <div class="about-mobile-section-index-track">
+        <a
+          v-for="item in sectionNavigation"
+          :key="item.id"
+          :href="item.href"
+          :aria-current="activeSectionId === item.id ? 'location' : undefined"
+          @click="handleSectionNavigation($event, item)"
+        >{{ item.label }}</a>
+      </div>
+    </nav>
+
     <section id="intro" class="about-editorial-section about-editorial-intro section-pad">
       <div class="about-editorial-intro-layout">
         <div class="about-editorial-intro-copy">
@@ -65,12 +146,26 @@ onBeforeUnmount(() => {
             <b>企业简介</b>
           </div>
           <div class="about-editorial-intro-body" data-about-reveal>
-            <p v-for="paragraph in profileParagraphs" :key="paragraph">{{ paragraph }}</p>
+            <p>{{ profileParagraphs[0] }}</p>
+            <div
+              id="about-profile-details"
+              class="about-profile-details"
+              :hidden="isMobileViewport && !profileExpanded"
+            >
+              <p v-for="paragraph in profileParagraphs.slice(1)" :key="paragraph">{{ paragraph }}</p>
+            </div>
+            <button
+              class="about-profile-toggle"
+              type="button"
+              aria-controls="about-profile-details"
+              :aria-expanded="profileExpanded"
+              @click="profileExpanded = !profileExpanded"
+            >{{ profileExpanded ? '收起企业简介' : '阅读完整企业简介' }}</button>
           </div>
         </div>
 
         <figure class="about-editorial-intro-video" data-about-reveal>
-          <img src="/cable-assets/factory.jpg" alt="黄鹤电缆武汉东西湖生产基地">
+          <img src="/cable-assets/factory.jpg" alt="黄鹤电缆武汉东西湖生产基地" loading="lazy" decoding="async">
           <div class="about-editorial-intro-video-overlay">
             <span>HUANGHE CABLE</span>
             <strong>武汉东西湖生产基地</strong>
@@ -100,7 +195,6 @@ onBeforeUnmount(() => {
         :items="testingEquipmentData"
         eyebrow="QUALITY TESTING"
         title="检测设备"
-        description="从局放、耐压到材料性能测试，检测设备为每一段电缆建立可追溯的质量依据。"
       />
       <div class="about-editorial-testing-media" data-about-reveal style="display: none;">
         <img src="/cable-assets/cable-hero-refined.png" alt="电缆产品质量与应用展示" loading="lazy">

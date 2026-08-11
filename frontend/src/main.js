@@ -13,7 +13,8 @@ app.use(PrimeVue, {
     preset: Aura,
     options: {
       cssLayer: false,
-      darkModeSelector: 'system',
+      // PrimeVue is intentionally light-only until a complete dark palette exists.
+      darkModeSelector: 'none',
       prefix: 'p',
     },
   },
