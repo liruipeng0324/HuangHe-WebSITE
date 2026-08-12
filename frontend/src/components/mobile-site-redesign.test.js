@@ -23,11 +23,15 @@ function mobileRedesignSource() {
 }
 
 describe('mobile site redesign', () => {
-  it('keeps wheel-based screen navigation on desktop and leaves phones on native scroll', () => {
-    assert.match(appSource, /window\.matchMedia\('\(min-width:\s*901px\)'\)/)
-    assert.match(appSource, /function usesDesktopScreenScroll\(\)[\s\S]*desktopScrollMedia\.matches/)
-    assert.match(appSource, /if \(usesDesktopScreenScroll\(\)\) \{[\s\S]*classList\.add\('branch-scroll-lock'\)[\s\S]*addEventListener\('wheel', handleBranchWheel/)
-    assert.match(appSource, /if \(usesDesktopScreenScroll\(\)\) \{[\s\S]*classList\.add\('home-scroll-lock'\)[\s\S]*addEventListener\('wheel', handleHomeWheel/)
+  it('keeps native free scrolling on desktop and mobile', () => {
+    assert.doesNotMatch(appSource, /function usesDesktopScreenScroll/)
+    assert.doesNotMatch(appSource, /function handleHomeWheel/)
+    assert.doesNotMatch(appSource, /function handleBranchWheel/)
+    assert.doesNotMatch(appSource, /addEventListener\(['"]wheel['"]/)
+    assert.doesNotMatch(appSource, /home-scroll-lock|branch-scroll-lock/)
+    assert.doesNotMatch(styleSource, /scroll-snap-type:\s*y\s+mandatory/)
+    assert.doesNotMatch(styleSource, /scroll-snap-align:\s*start/)
+    assert.doesNotMatch(contactSource, /scroll-snap-align:\s*start/)
   })
 
   it('defines one mobile-only shell with an image-led home and natural-height sections', () => {
@@ -63,10 +67,10 @@ describe('mobile site redesign', () => {
     assert.match(organizationSource, /class="organization-chart-mobile"/)
     assert.match(css, /\.company-timeline-mobile\s*\{[^}]*display:\s*block/)
     assert.match(css, /\.company-timeline-viewport\s*\{[^}]*display:\s*none/)
-    assert.match(css, /\.organization-chart-mobile\s*\{[^}]*display:\s*block/)
-    assert.match(css, /\.organization-chart-viewport\s*\{[^}]*display:\s*none/)
-    assert.match(css, /\.production-equipment-page\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
-    assert.match(css, /\.production-equipment-stage\s*\{[\s\S]*overflow:\s*visible/)
+    assert.match(css, /\.organization-chart-mobile\s*\{[^}]*display:\s*none/)
+    assert.match(css, /\.organization-chart-viewport\s*\{[^}]*display:\s*block\s*!important/)
+    assert.match(equipmentSource, /\.production-equipment-page\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
+    assert.match(equipmentSource, /\.production-equipment-stage\s*\{[\s\S]*overflow:\s*hidden/)
   })
 
   it('keeps capacity as a native table while making each phone row a compact record', () => {
@@ -99,12 +103,12 @@ describe('mobile site redesign', () => {
     assert.match(equipmentSource, /function handleLightboxTouchEnd\(event\)/)
   })
 
-  it('hides the equipment toolbar and dots on mobile inside the scoped component styles', () => {
+  it('keeps desktop-style equipment pagination controls on mobile', () => {
     const mobileComponentCss = equipmentSource.match(
       /@media \(max-width:\s*900px\)\s*\{([\s\S]*?)\n\s*\}\s*\n\s*@media \(max-width:\s*640px\)/,
     )?.[1] ?? ''
-    assert.match(mobileComponentCss, /\.production-equipment-toolbar\s*\{\s*display:\s*none\s*;?\s*\}/)
-    assert.match(mobileComponentCss, /\.production-equipment-dots\s*\{\s*display:\s*none\s*;?\s*\}/)
+    assert.match(mobileComponentCss, /\.production-equipment-toolbar\s*\{[\s\S]*display:\s*flex/)
+    assert.match(mobileComponentCss, /\.production-equipment-dots\s*\{[\s\S]*display:\s*flex/)
   })
 
   it('renders mobile equipment progressively without keeping desktop pages in the DOM', () => {
@@ -113,13 +117,11 @@ describe('mobile site redesign', () => {
     assert.match(equipmentSource, /const mobileVisibleItems = computed\(\(\) => props\.items\.slice\(0, mobileVisibleCount\.value\)\)/)
     assert.match(equipmentSource, /function showMoreMobileEquipment\(\)[\s\S]*mobileVisibleCount\.value = Math\.min\(\s*mobileVisibleCount\.value \+ pageSize,\s*props\.items\.length,?\s*\)/)
     assert.match(equipmentSource, /function collapseMobileEquipment\(\)[\s\S]*mobileVisibleCount\.value = pageSize/)
-    assert.match(equipmentSource, /<div v-if="isMobileViewport" class="production-equipment-mobile"[^>]*>/)
-    assert.match(equipmentSource, /v-for="\(item, itemIndex\) in mobileVisibleItems"[\s\S]*@click="openLightbox\(item, itemIndex, \$event\)"/)
-    assert.match(equipmentSource, /v-if="!isMobileViewport"[\s\S]*class="production-equipment-toolbar"/)
-    assert.match(equipmentSource, /\.production-equipment-mobile-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)[\s\S]*gap:\s*1[0-2]px/)
-    assert.match(equipmentSource, /\.production-equipment-mobile \.production-equipment-image\s*\{[\s\S]*aspect-ratio:\s*4\s*\/\s*3/)
-    assert.match(equipmentSource, /\.production-equipment-mobile-disclosure\s*\{[\s\S]*min-height:\s*48px/)
-    assert.match(equipmentSource, /\u6536\u8d77\u8bbe\u5907/)
+    assert.match(equipmentSource, /<div class="production-equipment-toolbar"[^>]*>/)
+    assert.match(equipmentSource, /<div class="production-equipment-dots"[^>]*>/)
+    assert.match(equipmentSource, /v-for="\(item, itemIndex\) in page"[\s\S]*@click="openLightbox\(item, itemIndex, \$event\)"/)
+    assert.doesNotMatch(equipmentSource, /<div v-if="isMobileViewport" class="production-equipment-mobile"/)
+    assert.match(equipmentSource, /const pageSize = 6/)
   })
 
   it('keeps all history rows visible while exposing one accessible details panel at a time', () => {
@@ -130,8 +132,8 @@ describe('mobile site redesign', () => {
     assert.match(timelineSource, /:aria-expanded="openTimelineId === item\.id"/)
     assert.match(timelineSource, /:aria-controls="`company-timeline-panel-\$\{item\.id\}`"/)
     assert.match(timelineSource, /:hidden="openTimelineId !== item\.id"/)
-    assert.match(css, /\.company-timeline-mobile-trigger\s*\{[^}]*min-height:\s*56px/)
-    assert.match(css, /\.company-timeline-mobile-list\s*\{[^}]*border-left:\s*2px solid/)
+    assert.match(css, /\.company-timeline-mobile-trigger\s*\{[^}]*min-height:\s*44px/)
+    assert.match(css, /\.company-timeline-mobile-list\s*\{[^}]*border-left:\s*1px solid/)
     assert.doesNotMatch(css, /\.company-timeline-mobile[^}]*clip-path:\s*polygon\(/)
   })
 
@@ -141,13 +143,12 @@ describe('mobile site redesign', () => {
     assert.match(css, /\.company-timeline-track\s*\{[\s\S]*top:\s*0\s*!important/)
   })
 
-  it('adds a six-anchor sticky section index and offsets targets below both fixed surfaces', () => {
+  it('removes the redundant mobile section index while preserving anchors', () => {
     const css = mobileRedesignSource()
     for (const id of ['intro', 'history', 'organization', 'capacity', 'equipment', 'testing']) {
       assert.match(aboutSource, new RegExp(`id: '${id}'[\\s\\S]*?href: '#${id}'`))
     }
-    assert.match(aboutSource, /class="about-mobile-section-index"/)
-    assert.match(aboutSource, /:aria-current="activeSectionId === item\.id \? 'location' : undefined"/)
+    assert.doesNotMatch(aboutSource, /class="about-mobile-section-index"/)
     assert.match(aboutSource, /new IntersectionObserver\(/)
     assert.match(aboutSource, /window\.addEventListener\('hashchange'/)
     assert.match(css, /\.about-mobile-section-index\s*\{[^}]*position:\s*sticky[^}]*top:\s*var\(--hh-mobile-header-height[^}]*height:\s*48px/)
@@ -217,16 +218,15 @@ describe('mobile site redesign', () => {
   it('neutralizes scoped component overflow rules that hide mobile content', () => {
     const css = mobileRedesignSource()
     assert.match(css, /\.products-hero-rail\s*\{[\s\S]*position:\s*relative\s*!important[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)[\s\S]*min-width:\s*0\s*!important[\s\S]*overflow:\s*visible\s*!important/)
-    assert.match(css, /\.organization-chart-viewport\s*\{[\s\S]*overflow:\s*visible\s*!important[\s\S]*margin-right:\s*0\s*!important[\s\S]*padding-right:\s*0\s*!important/)
-    assert.match(css, /\.organization-chart-nodes\s*\{[\s\S]*position:\s*relative\s*!important/)
-    assert.match(css, /\.production-capacity-table-wrap\s*\{[\s\S]*overflow:\s*visible\s*!important/)
-    assert.match(css, /\.production-capacity-table-wrap\s*\{[\s\S]*overflow-x:\s*visible\s*!important/)
-    assert.doesNotMatch(css, /\.production-capacity-table-wrap\s*\{[^}]*overflow-x:\s*auto/)
-    assert.match(css, /\.production-capacity-table\s*\{[\s\S]*width:\s*100%\s*!important[\s\S]*min-width:\s*0\s*!important/)
-    assert.doesNotMatch(css, /\.production-capacity-table\s*\{[^}]*min-width:\s*760px/)
-    assert.match(css, /\.production-equipment-stage\s*\{[\s\S]*overflow:\s*visible\s*!important/)
-    assert.match(css, /\.production-equipment-track\s*\{[\s\S]*display:\s*block\s*!important/)
-    assert.match(css, /\.production-equipment-page\s*\{[\s\S]*flex:\s*none\s*!important/)
+    assert.match(css, /\.organization-chart-viewport\s*\{[\s\S]*display:\s*block\s*!important[\s\S]*overflow:\s*visible\s*!important/)
+    assert.match(capacitySource, /\.production-capacity-table-wrap\s*\{[\s\S]*overflow-x:\s*visible/)
+    assert.match(capacitySource, /\.production-capacity-table\s*\{[\s\S]*width:\s*100%[\s\S]*min-width:\s*0/)
+    assert.match(capacitySource, /\.production-capacity-note\s*\{[\s\S]*overflow-wrap:\s*anywhere[\s\S]*white-space:\s*normal/)
+    const finalCapacityMobileBlock = capacitySource.slice(capacitySource.lastIndexOf('@media (max-width: 900px)'))
+    assert.doesNotMatch(finalCapacityMobileBlock, /min-width:\s*760px/)
+    assert.match(equipmentSource, /\.production-equipment-stage\s*\{[\s\S]*overflow:\s*hidden/)
+    assert.match(equipmentSource, /\.production-equipment-track\s*\{[\s\S]*display:\s*flex/)
+    assert.match(equipmentSource, /\.production-equipment-page\s*\{[\s\S]*flex:\s*0 0 100%/)
   })
 
   it('hides full-gallery honors arrows on mobile inside the scoped component styles', () => {

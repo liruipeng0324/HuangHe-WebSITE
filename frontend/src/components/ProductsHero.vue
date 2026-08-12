@@ -1,5 +1,6 @@
 <script setup>
-import { applicationScenarios } from '../data/siteContent.js'
+import { computed } from 'vue'
+import { useSiteContent } from '../composables/useSiteContent.js'
 
 const props = defineProps({
   activeScenario: { type: String, default: '' },
@@ -7,6 +8,35 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['select-scenario'])
+
+const siteContent = useSiteContent()
+const DEFAULT_SCENARIO_PRESENTATION = Object.freeze({
+  title: '应用场景',
+  description: '查看对应产品目录。',
+  icon: '•',
+  image: '/cable-assets/hero-network.png',
+})
+
+function adaptScenario(scenario) {
+  const record = scenario && typeof scenario === 'object' ? scenario : {}
+  const key = typeof record.key === 'string' ? record.key.trim() : ''
+  if (!key) return null
+
+  return {
+    ...record,
+    key,
+    title: typeof record.title === 'string' && record.title.trim() ? record.title : DEFAULT_SCENARIO_PRESENTATION.title,
+    description: typeof record.description === 'string' && record.description.trim() ? record.description : DEFAULT_SCENARIO_PRESENTATION.description,
+    icon: typeof record.icon === 'string' && record.icon.trim() ? record.icon : DEFAULT_SCENARIO_PRESENTATION.icon,
+    image: typeof record.image === 'string' && record.image.trim() ? record.image : DEFAULT_SCENARIO_PRESENTATION.image,
+  }
+}
+
+const applicationScenarios = computed(() => (
+  Array.isArray(siteContent.content.applicationScenarios)
+    ? siteContent.content.applicationScenarios.map(adaptScenario).filter(Boolean)
+    : []
+))
 
 function chooseScenario(key) {
   emit('select-scenario', key)

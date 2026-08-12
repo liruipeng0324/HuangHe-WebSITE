@@ -1,0 +1,454 @@
+﻿diff --git a/frontend/src/components/SiteHeader.vue b/frontend/src/components/SiteHeader.vue
+index d027e51..5fbcc9b 100644
+--- a/frontend/src/components/SiteHeader.vue
++++ b/frontend/src/components/SiteHeader.vue
+@@ -77,13 +77,9 @@ function handleInquiry() {
+   emit('open-inquiry')
+ }
+ 
+-function defaultMobileMenuKey() {
+-  return submenuKeys.has(activeKey.value) ? activeKey.value : ''
+-}
+-
+ function toggleMenu() {
+   menuOpen.value = !menuOpen.value
+-  if (menuOpen.value) openMobileMenuKey.value = defaultMobileMenuKey()
++  if (menuOpen.value) openMobileMenuKey.value = ''
+ }
+ 
+ function toggleMobileSubmenu(key) {
+diff --git a/frontend/src/components/site-header-submenu.test.js b/frontend/src/components/site-header-submenu.test.js
+index fdd752a..b608eb3 100644
+--- a/frontend/src/components/site-header-submenu.test.js
++++ b/frontend/src/components/site-header-submenu.test.js
+@@ -9,6 +9,22 @@ const aboutNavigation = readFileSync(path.join(root, 'data', 'aboutNavigation.js
+ const style = readFileSync(path.join(root, 'style.css'), 'utf8')
+ const main = readFileSync(path.join(root, 'main.js'), 'utf8')
+ 
++function cssBlockAfter(marker) {
++  const markerIndex = style.indexOf(marker)
++  assert.notEqual(markerIndex, -1, `Missing CSS marker: ${marker}`)
++
++  const openingBraceIndex = style.indexOf('{', markerIndex)
++  let depth = 0
++
++  for (let index = openingBraceIndex; index < style.length; index += 1) {
++    if (style[index] === '{') depth += 1
++    if (style[index] === '}') depth -= 1
++    if (depth === 0) return style.slice(markerIndex, index + 1)
++  }
++
++  throw new Error(`Unclosed CSS block after marker: ${marker}`)
++}
++
+ describe('about navigation submenu', () => {
+   it('contains the six about links without the duplicated honors entry', () => {
+     for (const label of ['企业简介', '发展历程', '组织机构', '生产能力', '生产设备', '检测设备']) assert.match(aboutNavigation, new RegExp(label))
+@@ -58,4 +74,14 @@ describe('about navigation submenu', () => {
+     assert.match(component, /function trapMenuFocus\(event\)/)
+     assert.match(component, /menuButtonRef\.value\?\.focus\(\)/)
+   })
++
++  it('starts the shared mobile drawer collapsed and condenses expanded submenu links', () => {
++    const mobileNavigationLayer = cssBlockAfter('/* Mobile site redesign: reference-informed, native-scroll, phone-first. */')
++
++    assert.match(component, /function toggleMenu\(\) \{\s*menuOpen\.value = !menuOpen\.value\s*if \(menuOpen\.value\) openMobileMenuKey\.value = ''\s*\}/)
++    assert.doesNotMatch(component, /openMobileMenuKey\.value = defaultMobileMenuKey\(\)/)
++    assert.match(mobileNavigationLayer, /\.site-header > nav \.nav-submenu-intro,\s*\.site-header > nav \.nav-submenu-image,\s*\.site-header > nav \.nav-submenu-scenario-icon\s*\{\s*display:\s*none;/s)
++    assert.match(mobileNavigationLayer, /\.site-header > nav \.nav-submenu-links\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[^}]*gap:\s*0 12px;[^}]*padding:\s*4px 0 8px;/s)
++    assert.match(mobileNavigationLayer, /\.site-header > nav \.nav-submenu-links a\s*\{[^}]*min-width:\s*0;[^}]*min-height:\s*44px;[^}]*padding:\s*10px 0(?:\s*!important)?;[^}]*white-space:\s*normal;[^}]*line-height:\s*1\.4;/s)
++  })
+ })
+diff --git a/frontend/src/style.css b/frontend/src/style.css
+index 53fbcb0..b5112a1 100644
+--- a/frontend/src/style.css
++++ b/frontend/src/style.css
+@@ -248,7 +248,7 @@ img {
+     gap: 14px;
+   }
+ 
+-  .site-shell--honors .footer-links .footer-link-group strong {
++  .site-shell--honors .footer-links .footer-link-group h2 {
+     font-size: 15px;
+   }
+ 
+@@ -1629,7 +1629,6 @@ button.scenario-entry {
+ .site-footer {
+   padding-top: 70px;
+   padding-bottom: 25px;
+-  min-height: 680px;
+   background:
+     radial-gradient(circle at 78% 18%, rgba(38, 108, 175, .18), transparent 34%),
+     linear-gradient(135deg, #071b31 0%, #061321 55%, #030b14 100%);
+@@ -1642,35 +1641,71 @@ button.scenario-entry {
+   align-items: flex-start;
+   gap: 30px;
+   padding-top: 18px;
+-  padding-bottom: 138px;
+-  min-height: 520px;
+   min-width: 0;
+ }
+ 
+-.footer-main p {
+-  margin: 25px 0 0;
+-  color: var(--hh-shell-footer-muted);
+-  font-size: 12px;
+-  line-height: 1.9;
+-  max-width: 420px;
+-}
+-
+ .footer-contact {
+   display: flex;
+   flex-direction: column;
+   gap: 8px;
++  width: min(100%, 360px);
+   margin-left: auto;
+ }
+ 
+-.footer-contact small,
+-.footer-links small {
+-  color: var(--hh-blue-200);
+-  font: 10px 'DM Mono', monospace;
++.footer-contact-row {
++  display: grid;
++  grid-template-columns: 18px minmax(0, 56px) minmax(0, 1fr);
++  column-gap: 10px;
++  align-items: center;
++  min-width: 0;
++  color: var(--hh-shell-footer-text);
++  font-size: 14px;
++  font-weight: 400;
++  line-height: 1.5;
++}
++
++.footer-contact-row > .footer-contact-icon {
++  grid-column: 1;
+ }
+ 
+-.footer-contact strong {
+-  font: 22px 'DM Mono', monospace;
++.footer-contact-icon {
++  flex: 0 0 18px;
++  width: 18px;
++  height: 18px;
++  color: var(--hh-shell-footer-text);
++  fill: none;
++  stroke: currentColor;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  stroke-width: 1.6;
++}
++
++.footer-contact-row--address {
++  align-items: start;
++}
++
++.footer-contact-row--address > .footer-contact-icon {
++  margin-top: 2px;
++}
++
++.footer-contact-row > span:last-child {
++  grid-column: 3;
++  min-width: 0;
++  color: var(--hh-shell-footer-text);
++  font-size: 14px;
+   font-weight: 400;
++  line-height: 1.5;
++  overflow-wrap: anywhere;
++  word-break: break-word;
++}
++
++.footer-contact-prefix {
++  grid-column: 2;
++  flex: 0 0 auto;
++  color: var(--hh-shell-footer-muted);
++  font-size: 12px;
++  font-weight: 400;
++  white-space: nowrap;
+ }
+ 
+ .footer-contact span,
+@@ -1679,22 +1714,169 @@ button.scenario-entry {
+   color: var(--hh-shell-footer-muted);
+ }
+ 
+-.footer-links div {
+-  display: flex;
+-  flex-wrap: wrap;
+-  gap: 10px 16px;
+-  margin-top: 12px;
++.footer-contact .footer-contact-prefix {
++  color: var(--hh-shell-footer-muted);
+ }
+ 
+ .footer-brand { flex: 0 1 320px; min-width: 0; }
+ .footer-brand-mark { width: min(380px, 100%); max-width: 100%; height: auto; filter: brightness(0) invert(1); opacity: .94; }
+ .footer-links { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(16px, 2vw, 32px); }
+-.footer-links .footer-link-group { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 0; }
+-.footer-links .footer-link-group strong { color: var(--hh-shell-footer-text); font-size: 18px; font-weight: 600; padding-bottom: 16px; border-bottom: 1px solid rgba(154, 201, 240, .24); width: 100%; }
+-.footer-links .footer-link-group a { display: flex; align-items: center; width: 100%; min-height: 44px; font-size: 15px; line-height: 1.65; color: var(--hh-shell-footer-muted); }
++.footer-links .footer-link-group { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; margin-top: 0; }
++.footer-links .footer-link-group h2 { margin: 0; color: var(--hh-shell-footer-text); font-size: 18px; font-weight: 600; padding-bottom: 16px; border-bottom: 1px solid rgba(154, 201, 240, .24); width: 100%; }
++.footer-links .footer-link-group a { display: flex; align-items: center; width: 100%; min-width: 0; min-height: 44px; font-size: 15px; line-height: 1.65; color: var(--hh-shell-footer-muted); }
+ 
+-.footer-links a {
+-  font-size: 11px;
++.footer-social {
++  position: relative;
++  margin-top: 16px;
++  padding-top: 16px;
++  border-top: 1px solid rgba(154, 201, 240, .24);
++}
++
++.footer-social-toolbar {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++  min-width: 0;
++}
++
++.footer-social-title {
++  flex: 0 0 auto;
++  margin: 0;
++  color: var(--hh-shell-footer-text);
++  font-size: 12px;
++  font-weight: 600;
++  line-height: 1.4;
++}
++
++.footer-social-desktop {
++  display: flex;
++  flex-direction: column;
++  align-items: flex-start;
++  gap: 10px;
++  max-height: 0;
++  margin-top: 0;
++  overflow: hidden;
++  opacity: 0;
++  visibility: hidden;
++  pointer-events: none;
++  transform: translateY(-4px);
++  transition: max-height 180ms ease, margin-top 180ms ease, opacity 180ms ease, transform 180ms ease, visibility 0s linear 180ms;
++}
++
++.footer-social:hover .footer-social-desktop,
++.footer-social:focus-within .footer-social-desktop {
++  max-height: 128px;
++  margin-top: 10px;
++  opacity: 1;
++  visibility: visible;
++  pointer-events: auto;
++  transform: translateY(0);
++  transition-delay: 0s;
++}
++
++.footer-social-tabs {
++  display: flex;
++  flex: 0 0 auto;
++  gap: 8px;
++}
++
++.footer-social-tab {
++  display: grid;
++  width: 40px;
++  height: 40px;
++  place-items: center;
++  padding: 0;
++  border: 1px solid rgba(220, 237, 250, .58);
++  border-radius: 50%;
++  background: transparent;
++  color: var(--hh-shell-footer-text);
++  cursor: pointer;
++  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
++}
++
++.footer-social-tab:hover,
++.footer-social-tab:focus-visible,
++.footer-social-tab.active {
++  border-color: #e51d2a;
++  background: #e51d2a;
++  color: #ffffff;
++}
++
++.footer-social-tab:focus-visible {
++  outline: none;
++  box-shadow: var(--hh-focus-ring);
++}
++
++.footer-social-tab svg {
++  width: 20px;
++  height: 20px;
++  fill: currentColor;
++}
++
++.footer-social-qr {
++  display: block;
++  width: 112px;
++  height: 112px;
++  padding: 4px;
++  border: 1px solid rgba(220, 237, 250, .48);
++  background: #ffffff;
++  object-fit: cover;
++}
++
++.footer-social-mobile-grid {
++  display: none;
++  margin-top: 12px;
++}
++
++.footer-qr-fade-enter-active,
++.footer-qr-fade-leave-active {
++  transition: opacity 180ms ease;
++}
++
++.footer-qr-fade-enter-from,
++.footer-qr-fade-leave-to {
++  opacity: 0;
++}
++
++/* Desktop footer navigation follows a compact editorial rhythm; mobile keeps
++   the larger hit area for touch interaction. */
++@media (min-width: 901px) {
++  .footer-links .footer-link-group {
++    gap: 6px;
++  }
++
++  .footer-links .footer-link-group h2 {
++    padding-bottom: 12px;
++  }
++
++  .footer-links .footer-link-group a {
++    min-height: 30px;
++    line-height: 1.45;
++  }
++}
++
++@media (max-width: 900px) {
++  .footer-social {
++    margin-top: 14px;
++    padding-top: 14px;
++  }
++
++  .footer-social-toolbar {
++    gap: 8px;
++  }
++}
++
++@media (min-width: 901px) and (max-width: 1200px) {
++  .footer-links {
++    grid-template-columns: repeat(3, minmax(0, 1fr));
++    gap: 28px 24px;
++  }
++
++  .site-shell--honors .footer-links {
++    grid-template-columns: repeat(3, minmax(0, 1fr));
++    gap: 28px 20px;
++  }
+ }
+ 
+ .footer-links a:focus-visible,
+@@ -1711,6 +1893,7 @@ button.scenario-entry {
+   justify-content: space-between;
+   gap: 16px;
+   min-width: 0;
++  margin-top: 32px;
+   padding-top: 20px;
+   border-top: 1px solid var(--hh-shell-footer-border);
+   font: 10px 'DM Mono', monospace;
+@@ -2448,6 +2631,32 @@ button.scenario-entry {
+     grid-template-columns: repeat(3, minmax(0, 1fr));
+     gap: 28px 24px;
+   }
++
++  .footer-social-desktop {
++    display: none;
++  }
++
++  .footer-social-mobile-grid {
++    display: grid;
++    width: min(100%, 240px);
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 12px;
++  }
++
++  .footer-social-mobile-card {
++    display: grid;
++    gap: 6px;
++    margin: 0;
++    color: var(--hh-shell-footer-muted);
++    font-size: 12px;
++    text-align: center;
++  }
++
++  .footer-social-mobile-card .footer-social-qr {
++    width: 100%;
++    height: auto;
++    aspect-ratio: 1;
++  }
+ }
+ 
+ @media (max-width: 700px) {
+@@ -2570,7 +2779,6 @@ button.scenario-entry {
+   }
+ 
+   .map-coordinates,
+-  .footer-contact strong,
+   .contact-method-item strong {
+     overflow-wrap: anywhere;
+     word-break: break-word;
+@@ -2585,7 +2793,7 @@ button.scenario-entry {
+ 
+ @media (max-width: 360px) {
+   .footer-links {
+-    grid-template-columns: 1fr;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
+   }
+ }
+ 
+@@ -6014,7 +6222,7 @@ button.scenario-entry {
+ 
+   .site-footer .footer-main {
+     min-height: 0;
+-    padding-bottom: 64px;
++    padding-bottom: 0;
+   }
+ 
+   .hero-image {
+@@ -6256,9 +6464,25 @@ button.scenario-entry {
+     display: none !important;
+   }
+ 
+-  .site-header > nav .nav-submenu a {
++  .site-header > nav .nav-submenu-intro,
++  .site-header > nav .nav-submenu-image,
++  .site-header > nav .nav-submenu-scenario-icon {
++    display: none;
++  }
++
++  .site-header > nav .nav-submenu-links {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0 12px;
++    padding: 4px 0 8px;
++  }
++
++  .site-header > nav .nav-submenu-links a {
++    min-width: 0;
+     min-height: 44px;
+-    padding-left: 30px !important;
++    padding: 10px 0 !important;
++    white-space: normal;
++    line-height: 1.4;
+   }
+ 
+   .hero-stage {
+@@ -7090,7 +7314,7 @@ button.scenario-entry {
+   }
+ 
+   .footer-links {
+-    grid-template-columns: 1fr;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
+   }
+ }
+ 

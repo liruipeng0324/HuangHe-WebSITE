@@ -1,10 +1,12 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createGsapContext, gsap, prefersReducedMotion } from '../animations/gsap.js'
+import { useSiteContent } from '../composables/useSiteContent.js'
 import { honorGallery } from '../data/honorGallery.js'
 import { technologyGallery } from '../data/technologyGallery.js'
 
 defineEmits(['open-inquiry'])
+const siteContent = useSiteContent()
 const root = ref(null)
 const carouselStage = ref(null)
 const activeIndex = ref(0)
@@ -19,7 +21,33 @@ let stageResizeObserver
 let technologyResizeObserver
 let mobileGalleryMedia
 
-const filteredHonors = computed(() => honorGallery)
+const honorPresentationById = new Map(honorGallery.map((item) => [item.id, item]))
+
+function normaliseCmsHonor(item, index) {
+  const record = item && typeof item === 'object' ? item : {}
+  const id = String(record.key || record.id || `cms-honor-${index + 1}`)
+  const title = typeof record.title === 'string' ? record.title.trim() : ''
+  const image = typeof record.image === 'string' ? record.image.trim() : ''
+  if (!title || !image) return null
+
+  const legacyPresentation = honorPresentationById.get(id)
+  const ratio = Number(record.ratio)
+  return {
+    ...record,
+    id,
+    title,
+    image,
+    orientation: record.orientation || legacyPresentation?.orientation || (ratio > 1 ? 'landscape' : 'portrait'),
+    ratio: Number.isFinite(ratio) && ratio > 0 ? ratio : legacyPresentation?.ratio || 1,
+  }
+}
+
+const filteredHonors = computed(() => {
+  const honors = siteContent.content.honors
+  return Array.isArray(honors)
+    ? honors.map(normaliseCmsHonor).filter(Boolean)
+    : []
+})
 
 function stagePosition(index) {
   const length = filteredHonors.value.length
@@ -81,6 +109,11 @@ function stepHonor(direction) {
   if (length < 2) return
   selectHonor((activeIndex.value + direction + length) % length)
 }
+
+watch(filteredHonors, () => {
+  activeIndex.value = Math.min(activeIndex.value, Math.max(filteredHonors.value.length - 1, 0))
+  nextTick(() => layoutStage({ instant: true }))
+}, { flush: 'post' })
 
 function technologyStagePosition(index) {
   const length = technologyGallery.length
@@ -203,6 +236,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="honors-page">
     <section
+      v-if="filteredHonors.length"
       id="qualifications"
       class="honors-screen honors-screen--archive section-pad"
       aria-labelledby="honors-qualifications-title"

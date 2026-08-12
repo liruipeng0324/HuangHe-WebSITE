@@ -62,8 +62,8 @@ describe('honors page three-screen design', () => {
   it('mounts the dedicated page and keeps the footer as screen three', () => {
     assert.match(internalPage, /<HonorsPage v-else-if="key === 'honors'"/)
     assert.match(internalPage, /'site-shell--honors': key === 'honors'/)
-    assert.match(app, /\.honors-page > \.honors-screen/)
-    assert.match(style, /\.branch-scroll-lock \.site-shell--honors > \.site-footer\s*\{[^}]*min-height:\s*0[^}]*scroll-snap-align:\s*none/s)
+    assert.doesNotMatch(app, /addEventListener\(['"]wheel['"]|handleHomeWheel|handleBranchWheel/)
+    assert.doesNotMatch(style, /\.branch-scroll-lock \.site-shell--honors > \.site-footer/)
     assert.match(style, /\.site-shell--honors \.footer-links\s*\{[^}]*grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)/s)
   })
 

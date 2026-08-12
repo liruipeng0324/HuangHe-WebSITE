@@ -6,19 +6,30 @@ import InquiryDrawer from './components/InquiryDrawer.vue'
 import MarketPartners from './components/MarketPartners.vue'
 import MarketProjects from './components/MarketProjects.vue'
 import MarketNetwork from './components/MarketNetwork.vue'
+import NewsCenter from './components/news/NewsCenter.vue'
+import NewsDetail from './components/news/NewsDetail.vue'
 import PageHero from './components/PageHero.vue'
 import ProductSystem from './components/ProductSystem.vue'
 import ProductsHero from './components/ProductsHero.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import SiteHeader from './components/SiteHeader.vue'
 import { createGsapContext, gsap, scrollFadeInAll } from './animations/gsap.js'
-import { companyProfile, newsItems } from './data/siteContent.js'
+import { fetchNewsList as fetchSharedNewsList, getFallbackNewsItems, normaliseNewsItem } from './data/newsData.js'
+import { newsItems } from './data/siteContent.js'
+import { useSiteContent } from './composables/useSiteContent.js'
 import { csrfHeaders } from './utils/csrf.js'
 
 const currentPath = window.location.pathname
-const key = currentPath.split('/').filter(Boolean)[0] || 'about'
+const newsPathSegments = currentPath.split('/').filter(Boolean)
+const key = newsPathSegments[0] || 'about'
+const newsId = newsPathSegments[1] || ''
+const isNewsDetail = Boolean(key === 'news' && newsId && newsPathSegments.length === 2)
+const isInvalidNewsPath = key === 'news' && newsPathSegments.length > 2
+const newsDetailView = isNewsDetail || isInvalidNewsPath
 const inquiryOpen = ref(false)
+const siteContent = useSiteContent()
 let ctx = null
+let newsAbortController = null
 const activeProductScenario = ref(new URLSearchParams(window.location.search).get('scenario') || '')
 
 const quickInquiry = reactive({
@@ -45,7 +56,7 @@ const pageData = {
     breadcrumb: '关于我们',
     heroMeta: ['企业介绍', '发展脉络', '制造能力', '车间素材'],
     storyCards: [
-      { title: '企业介绍', text: companyProfile.intro },
+      { title: '企业介绍', text: '' },
       {
         title: '制造方向',
         text: '聚焦输配电、建筑配电、工业控制与特种用电等电缆应用场景。',
@@ -159,13 +170,126 @@ const pageData = {
     methods: [
       { label: '联系电话', englishLabel: 'PHONE', values: ['027-85858233', '13971119265'], href: 'tel:02785858233', icon: '☎' },
       { label: '公司地址', englishLabel: 'ADDRESS', value: '武汉市东西湖区将军四路22号', href: 'https://ditu.amap.com/search?query=%E6%AD%A6%E6%B1%89%E5%B8%82%E4%B8%9C%E8%A5%BF%E6%B9%96%E5%8C%BA%E5%B0%86%E5%86%9B%E5%9B%9B%E8%B7%AF22%E5%8F%B7', icon: '⌖' },
-      { label: '电子邮箱', englishLabel: 'EMAIL', value: '447635421@qq.com', href: 'mailto:447635421@qq.com', icon: '✉' },
+      { label: '电子邮箱', englishLabel: 'EMAIL', value: '', href: '', icon: '✉' },
     ],
     mapEmbedUrl: 'https://ditu.amap.com/search?query=%E6%AD%A6%E6%B1%89%E5%B8%82%E4%B8%9C%E8%A5%BF%E6%B9%96%E5%8C%BA%E5%B0%86%E5%86%9B%E5%9B%9B%E8%B7%AF22%E5%8F%B7',
   },
 }
 
-const page = computed(() => pageData[key] || pageData.about)
+function textOrFallback(value, fallback) {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback
+}
+
+function sectionLines(section, fallback) {
+  const lines = typeof section?.body === 'string'
+    ? section.body.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+    : []
+  return lines.length ? lines : fallback
+}
+
+function getPageSection(pageKey, sectionKey) {
+  const pageSections = siteContent.content.pageSections || {}
+  return pageSections?.[pageKey]?.[sectionKey] || {}
+}
+
+function buildPageData(pageKey) {
+  const base = pageData[pageKey] || pageData.about
+  if (!['about', 'market', 'contact'].includes(pageKey)) return base
+
+  const overview = getPageSection(pageKey, 'overview')
+  const overviewPage = {
+    ...base,
+    title: textOrFallback(overview.title, base.title),
+    englishTitle: textOrFallback(overview.subtitle, base.englishTitle),
+    intro: textOrFallback(overview.body, base.intro),
+    image: textOrFallback(overview.image, base.image),
+  }
+
+  if (pageKey === 'about') {
+    const profile = siteContent.content.companyProfile || {}
+    const profileSection = getPageSection('about', 'profile')
+    const directionSection = getPageSection('about', 'direction')
+    const deliverySection = getPageSection('about', 'delivery')
+    const timelineSection = getPageSection('about', 'timeline')
+    const capabilitiesSection = getPageSection('about', 'capabilities')
+    return {
+      ...overviewPage,
+      storyCards: [
+        {
+          ...base.storyCards[0],
+          title: textOrFallback(profileSection.title, base.storyCards[0].title),
+          text: textOrFallback(profile.intro, textOrFallback(profileSection.body, base.storyCards[0].text)),
+        },
+        {
+          ...base.storyCards[1],
+          title: textOrFallback(directionSection.title, base.storyCards[1].title),
+          text: textOrFallback(directionSection.body, base.storyCards[1].text),
+        },
+        {
+          ...base.storyCards[2],
+          title: textOrFallback(deliverySection.title, base.storyCards[2].title),
+          text: textOrFallback(deliverySection.body, base.storyCards[2].text),
+        },
+      ],
+      timeline: sectionLines(timelineSection, base.timeline),
+      capabilityList: sectionLines(capabilitiesSection, base.capabilityList),
+    }
+  }
+
+  if (pageKey === 'market') {
+    const cooperationKeys = ['cooperation-engineering', 'cooperation-channel', 'cooperation-materials']
+    return {
+      ...overviewPage,
+      regions: sectionLines(getPageSection('market', 'regions'), base.regions),
+      workflow: sectionLines(getPageSection('market', 'workflow'), base.workflow),
+      cooperation: base.cooperation.map((card, index) => {
+        const section = getPageSection('market', cooperationKeys[index])
+        return {
+          ...card,
+          title: textOrFallback(section.title, card.title),
+          text: textOrFallback(section.body, card.text),
+        }
+      }),
+    }
+  }
+
+  const phoneSection = getPageSection('contact', 'phone')
+  const addressSection = getPageSection('contact', 'address')
+  const emailSection = getPageSection('contact', 'email')
+  const mapSection = getPageSection('contact', 'map')
+  const profile = siteContent.content.companyProfile || {}
+  const phoneValues = sectionLines(phoneSection, base.methods[0].values)
+  const address = textOrFallback(addressSection.body, textOrFallback(profile.address, base.methods[1].value))
+  const email = textOrFallback(emailSection.body, profile.email || base.methods[2].value)
+  const mapEmbedUrl = textOrFallback(mapSection.body, base.mapEmbedUrl)
+
+  return {
+    ...overviewPage,
+    methods: [
+      {
+        ...base.methods[0],
+        label: textOrFallback(phoneSection.title, base.methods[0].label),
+        values: phoneValues,
+        href: phoneValues[0] ? `tel:${phoneValues[0].replace(/[^\d+]/g, '')}` : base.methods[0].href,
+      },
+      {
+        ...base.methods[1],
+        label: textOrFallback(addressSection.title, base.methods[1].label),
+        value: address,
+        href: mapEmbedUrl,
+      },
+      {
+        ...base.methods[2],
+        label: textOrFallback(emailSection.title, base.methods[2].label),
+        value: email,
+        href: `mailto:${email}`,
+      },
+    ],
+    mapEmbedUrl,
+  }
+}
+
+const page = computed(() => buildPageData(key))
 const navigationHero = {
   about: { eyebrow: 'ABOUT US', title: '关于我们', englishTitle: 'ABOUT HUANGHE CABLE', image: '/cable-assets/navigation-hero/about.png', position: 'left-upper' },
   products: { eyebrow: 'PRODUCT CENTER', title: '产品中心', englishTitle: 'PRODUCT CENTER', image: '/cable-assets/navigation-hero/products.png', position: 'left-upper' },
@@ -175,8 +299,99 @@ const navigationHero = {
   contact: { eyebrow: 'CONTACT US', title: '联系我们', englishTitle: 'CONTACT US', image: '/cable-assets/navigation-hero/contact.png', position: 'left-center' },
 }
 const heroMeta = computed(() => page.value.heroMeta || [])
-const hasNewsItems = computed(() => newsItems.length > 0)
+const newsRecords = ref(newsItems.slice())
+const newsDetail = ref(isNewsDetail ? newsItems.find((item) => String(item.id) === String(newsId)) || null : null)
+const newsLoading = ref(false)
+const newsNotFound = ref(isInvalidNewsPath)
+const newsStatus = reactive({
+  phase: 'idle',
+  message: '',
+})
+const hasNewsItems = computed(() => newsRecords.value.length > 0)
+const newsNeighbors = computed(() => {
+  if (!newsDetail.value) return { previous: null, next: null }
+  const index = newsRecords.value.findIndex((item) => String(item.id) === String(newsDetail.value.id))
+  return {
+    previous: index > 0 ? newsRecords.value[index - 1] : null,
+    next: index >= 0 && index < newsRecords.value.length - 1 ? newsRecords.value[index + 1] : null,
+  }
+})
+const previousNews = computed(() => newsNeighbors.value.previous)
+const nextNews = computed(() => newsNeighbors.value.next)
 const quickInquirySubmitting = computed(() => quickInquiryStatus.phase === 'submitting')
+
+function findNewsItem(id, records) {
+  return records.find((item) => String(item.id) === String(id)) || null
+}
+
+function setNewsError(message) {
+  newsStatus.phase = 'error'
+  newsStatus.message = message
+}
+
+async function fetchNewsList(signal) {
+  const records = await fetchSharedNewsList({ signal })
+  newsRecords.value = records
+  return records
+}
+
+async function fetchNewsDetail(records, signal) {
+  const fallback = findNewsItem(newsId, newsItems) || findNewsItem(newsId, records)
+
+  try {
+    const response = await fetch(`/api/news/${encodeURIComponent(newsId)}/`, { credentials: 'same-origin', signal })
+    if (!response.ok) throw new Error(`News detail request failed: ${response.status}`)
+
+    const result = await response.json()
+    const article = normaliseNewsItem(result)
+    if (!article) throw new Error('News detail response is empty')
+    newsDetail.value = article
+    newsNotFound.value = false
+  } catch (error) {
+    if (error?.name === 'AbortError') return
+    newsDetail.value = fallback
+    newsNotFound.value = !fallback
+    setNewsError(fallback ? '在线详情暂时不可用，已显示本地内容。' : '暂时无法找到这条新闻，请返回新闻中心重试。')
+  }
+}
+
+async function loadNewsPage() {
+  if (key !== 'news') return
+  newsAbortController?.abort()
+  const controller = new AbortController()
+  newsAbortController = controller
+  newsLoading.value = true
+  newsStatus.phase = 'loading'
+  newsStatus.message = ''
+
+  let records = newsRecords.value
+  try {
+    records = await fetchNewsList(controller.signal)
+  } catch (error) {
+    if (error?.name === 'AbortError') return
+    newsRecords.value = getFallbackNewsItems()
+    records = newsRecords.value
+    setNewsError('在线新闻暂时不可用，已显示本地内容。')
+  }
+
+  if (isInvalidNewsPath) {
+    newsDetail.value = null
+    newsNotFound.value = true
+  } else if (isNewsDetail) {
+    await fetchNewsDetail(records, controller.signal)
+    if (controller.signal.aborted) return
+    if (newsStatus.phase === 'loading') {
+      newsStatus.phase = 'idle'
+      newsStatus.message = ''
+    }
+  } else {
+    newsStatus.phase = 'idle'
+    newsStatus.message = ''
+  }
+
+  newsLoading.value = false
+  if (newsAbortController === controller) newsAbortController = null
+}
 
 async function submitQuickInquiry() {
   quickInquiryStatus.phase = 'submitting'
@@ -223,6 +438,7 @@ async function submitQuickInquiry() {
 }
 
 onMounted(() => {
+  if (key === 'news') loadNewsPage()
   if (key === 'about' || key === 'products' || key === 'market' || key === 'honors' || key === 'contact') return
   const scope = document.querySelector('.internal-page')
   if (!scope) return
@@ -245,6 +461,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  newsAbortController?.abort()
   ctx?.revert()
 })
 </script>
@@ -374,40 +591,24 @@ onBeforeUnmount(() => {
           </div>
         </template>
 
-        <template v-else-if="key === 'news'">
-          <div class="news-archive-tabs" role="tablist" aria-label="新闻分类">
-            <button class="is-active" type="button" role="tab" aria-selected="true">
-              <span aria-hidden="true">▤</span> 公司新闻
-            </button>
-          </div>
+        <NewsCenter
+          v-else-if="key === 'news' && !newsDetailView"
+          :items="newsRecords"
+          :loading="newsLoading"
+          :status="newsStatus"
+          @retry="loadNewsPage"
+        />
 
-          <div class="news-archive-list">
-            <article
-              v-for="item in newsItems"
-              :key="`${item.date}-${item.title}`"
-              class="news-archive-card"
-            >
-              <div class="news-archive-copy">
-                <time :datetime="item.date">{{ item.date.replaceAll('-', '.') }}</time>
-                <p class="news-archive-tag">{{ item.tag }}</p>
-                <h2>{{ item.title }}</h2>
-                <p>{{ item.summary }}</p>
-                <a href="/contact/">查看详情入口 <span aria-hidden="true">↗</span></a>
-              </div>
-              <div class="news-archive-media">
-                <img :src="item.image || '/cable-assets/power-grid.jpg'" :alt="item.title" loading="lazy" />
-              </div>
-            </article>
-
-            <div v-if="!hasNewsItems" class="news-empty-state news-archive-empty">
-              <p class="kicker">EMPTY STATE</p>
-              <h2>暂无更多已确认资讯</h2>
-              <p>
-                当缺少已确认内容时，页面明确给出空状态，而不是补写未经核实的新闻条目。
-              </p>
-            </div>
-          </div>
-        </template>
+        <NewsDetail
+          v-else-if="key === 'news' && newsDetailView"
+          :article="newsDetail"
+          :loading="newsLoading"
+          :not-found="newsNotFound"
+          :status="newsStatus"
+          :previous="previousNews"
+          :next="nextNews"
+          @retry="loadNewsPage"
+        />
 
         <template v-else-if="key === 'contact'">
           <section id="contact" class="contact-screen contact-overview-screen" aria-labelledby="contact-title">

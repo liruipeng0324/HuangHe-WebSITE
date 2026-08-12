@@ -9,6 +9,7 @@ const appVuePath = path.join(srcRoot, 'App.vue')
 const internalPagePath = path.join(srcRoot, 'InternalPage.vue')
 const headerPath = path.join(import.meta.dirname, 'SiteHeader.vue')
 const footerPath = path.join(import.meta.dirname, 'SiteFooter.vue')
+const contactIconPath = path.join(import.meta.dirname, 'FooterContactIcon.vue')
 const drawerPath = path.join(import.meta.dirname, 'InquiryDrawer.vue')
 const aboutPagePath = path.join(import.meta.dirname, 'AboutPage.vue')
 const honorsPagePath = path.join(import.meta.dirname, 'HonorsPage.vue')
@@ -26,6 +27,7 @@ describe('task 3 shared shell integration', () => {
   it('creates the shared header, footer, and inquiry drawer components', () => {
     assert.equal(existsSync(headerPath), true)
     assert.equal(existsSync(footerPath), true)
+    assert.equal(existsSync(contactIconPath), true)
     assert.equal(existsSync(drawerPath), true)
   })
 
@@ -115,6 +117,15 @@ describe('task 3 shared shell integration', () => {
     assert.match(internalSource, /id="message"/)
     assert.doesNotMatch(navigationSource, /#company|#industry/)
     assert.match(footerSource, /footerNavigationGroups as footerGroups/)
+    assert.doesNotMatch(footerSource, /companyProfile\.intro/)
+    assert.match(footerSource, /FooterContactIcon/)
+    assert.match(footerSource, /type="phone"/)
+    assert.match(footerSource, /type="email"/)
+    assert.match(footerSource, /type="address"/)
+    assert.match(footerSource, /电话：/)
+    assert.match(footerSource, /E-mail：/)
+    assert.match(footerSource, /地址：/)
+    assert.match(footerSource, /companyProfile\.email/)
   })
 
   it('uses one shared navigation source for header dropdowns and footer groups', () => {
@@ -153,6 +164,67 @@ describe('task 3 shared shell integration', () => {
     assert.match(styleSource, /\.about-editorial-section\s*\{[^}]*scroll-margin-top:\s*75px/s)
     assert.match(productSource, /\.product-center-overview\s*\{[^}]*scroll-margin-top:\s*75px/s)
     assert.match(honorsSource, /\.honors-screen\s*\{[^}]*scroll-margin-top:\s*75px/s)
+  })
+
+  it('gives footer navigation an explicit landmark and labelled sections', () => {
+    const footerSource = read(footerPath)
+
+    assert.match(footerSource, /<nav class="footer-links" aria-label="页脚导航">/)
+    assert.match(footerSource, /<section v-for="group in footerGroups"[^>]*class="footer-link-group"[^>]*>/)
+    assert.match(footerSource, /:aria-labelledby="`footer-link-\$\{group\.key\}-title`"/)
+    assert.match(footerSource, /<h2 :id="`footer-link-\$\{group\.key\}-title`">\{\{ group\.title \}\}<\/h2>/)
+    assert.doesNotMatch(footerSource, /<strong>\{\{ group\.title \}\}<\/strong>/)
+  })
+
+  it('aligns footer contact details into icon, label, and content columns', () => {
+    const styleSource = read(stylePath)
+
+    assert.match(
+      styleSource,
+      /\.footer-contact-row\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*18px\s+minmax\(0,\s*56px\)\s+minmax\(0,\s*1fr\);/s,
+    )
+    assert.match(styleSource, /\.footer-contact-row\s*\{[\s\S]*?font-size:\s*14px;[\s\S]*?font-weight:\s*400;/s)
+    assert.match(
+      styleSource,
+      /\.footer-contact-row\s*>\s*span:last-child\s*\{[\s\S]*?font-size:\s*14px;[\s\S]*?font-weight:\s*400;/s,
+    )
+    assert.match(styleSource, /\.footer-contact-prefix\s*\{[\s\S]*?color:\s*var\(--hh-shell-footer-muted\);/s)
+    assert.match(styleSource, /\.footer-contact-row--address\s*\{[\s\S]*?align-items:\s*start;/s)
+  })
+
+  it('groups the social heading and QR buttons in one semantic toolbar', () => {
+    const footerSource = read(footerPath)
+    const styleSource = read(stylePath)
+
+    assert.match(
+      footerSource,
+      /<div class="footer-social-toolbar">\s*<h3 id="footer-social-title" class="footer-social-title">关注我们<\/h3>\s*<div class="footer-social-tabs"/s,
+    )
+    assert.match(styleSource, /\.footer-social-toolbar\s*\{[\s\S]*?display:\s*flex;[\s\S]*?align-items:\s*center;/s)
+    assert.match(
+      styleSource,
+      /\.footer-social\s*\{[\s\S]*?margin-top:\s*16px;[\s\S]*?padding-top:\s*16px;[\s\S]*?border-top:\s*1px/s,
+    )
+  })
+
+  it('uses content-driven footer spacing and keeps navigation grids stable at every target width', () => {
+    const styleSource = read(stylePath)
+
+    assert.doesNotMatch(styleSource, /\.site-footer\s*\{[^}]*min-height:\s*680px/)
+    assert.doesNotMatch(styleSource, /\.footer-main\s*\{[^}]*min-height:\s*520px/)
+    assert.doesNotMatch(styleSource, /\.footer-main\s*\{[^}]*padding-bottom:\s*138px/)
+    assert.match(styleSource, /\.footer-bottom\s*\{[^}]*margin-top:\s*32px/s)
+    assert.match(styleSource, /\.footer-links \.footer-link-group h2\s*\{/)
+    assert.doesNotMatch(styleSource, /\.footer-main p\s*\{/)
+    assert.doesNotMatch(styleSource, /\.footer-contact small/)
+    assert.doesNotMatch(styleSource, /\.footer-contact strong/)
+    assert.doesNotMatch(styleSource, /\.footer-links small/)
+    assert.doesNotMatch(styleSource, /\.footer-links a\s*\{\s*font-size:\s*11px/)
+    assert.match(styleSource, /@media \(min-width: 901px\) and \(max-width: 1200px\)[\s\S]*?\.footer-links\s*\{[^}]*grid-template-columns:\s*repeat\(3,/s)
+    assert.match(styleSource, /@media \(max-width: 430px\)[\s\S]*?\.footer-links\s*\{[^}]*grid-template-columns:\s*repeat\(2,/s)
+    assert.match(styleSource, /@media \(max-width: 360px\)[\s\S]*?\.footer-links\s*\{[^}]*grid-template-columns:\s*repeat\(2,/s)
+    assert.doesNotMatch(styleSource, /@media \(max-width: 430px\)[\s\S]*?\.footer-links\s*\{[^}]*grid-template-columns:\s*1fr/s)
+    assert.doesNotMatch(styleSource, /@media \(max-width: 360px\)[\s\S]*?\.footer-links\s*\{[^}]*grid-template-columns:\s*1fr/s)
   })
 
   it('locks the shared shell to the task 3 theme tokens', () => {

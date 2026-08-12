@@ -156,6 +156,51 @@ export const applicationScenarios = [
   },
 ]
 
+export const productCategories = [
+  {
+    key: 'power',
+    title: '35kV及以下塑料绝缘电力电缆',
+    label: '电力电缆',
+    note: '主干供电',
+    productKeys: ['10kv-power-cable', '35kv-power-cable', 'low-voltage-power-cable'],
+  },
+  {
+    key: 'building',
+    title: '建筑配电与末端布线',
+    label: '建筑配电',
+    note: '楼宇系统',
+    productKeys: ['low-voltage-power-cable', 'building-wire', 'branch-cable'],
+  },
+  {
+    key: 'control',
+    title: '工业控制与自动化连接',
+    label: '工业控制',
+    note: '自动化场景',
+    productKeys: ['control-cable', 'low-voltage-power-cable'],
+  },
+  {
+    key: 'overhead',
+    title: '10kV及1KV架空导线',
+    label: '架空导线',
+    note: '户外线路',
+    productKeys: ['overhead-insulated-conductor', 'aluminum-stranded-conductor'],
+  },
+  {
+    key: 'mineral',
+    title: '矿物质绝缘电缆',
+    label: '矿物绝缘',
+    note: '耐火与特种',
+    productKeys: ['mineral-insulated-cable'],
+  },
+  {
+    key: 'pv',
+    title: '光伏电缆',
+    label: '光伏电缆',
+    note: '新能源应用',
+    productKeys: ['photovoltaic-cable'],
+  },
+]
+
 export const rootNavigation = [
   { label: '首页', href: '/', key: 'home' },
   { label: '关于我们', href: '/about/', key: 'about' },
@@ -168,10 +213,16 @@ export const rootNavigation = [
 
 export const newsItems = [
   {
+    id: 1,
     date: '2026-07-01',
     tag: '行业观察',
     title: '电线电缆产品选型与检测要点',
     summary: '围绕电压等级、使用环境和质量要求，整理采购与工程选型关注点。',
+    image: '/cable-assets/power-grid.jpg',
+    content: '围绕电压等级、使用环境和质量要求，整理采购与工程选型关注点。\n\n选型时应先确认使用场景、敷设条件与持续运行要求，再结合产品规格和检测资料进行比对。',
+    author: '',
+    publishedAt: '2026-07-01T00:00:00+08:00',
+    isFeatured: false,
   },
 ]
 
@@ -182,20 +233,42 @@ export const honorItems = [
   },
 ]
 
+export const honors = honorItems
+
 export const companyProfile = {
   name: '武汉市黄鹤电线电缆一厂有限公司',
   englishName: 'Wuhan Huanghe Cable Factory Co., Ltd.',
   intro: '专注电线电缆制造，服务输配电、建筑配电、工业控制与特种用电场景。',
   address: '武汉市东西湖区将军四路 22 号',
   hotline: '027-85858233',
+  email: '1084697549@qq.com',
   highlights: ['电力电缆制造', '工程项目支持', '产品选型咨询'],
+}
+
+export const pageSections = {
+  about: {},
+  market: {},
+  contact: {},
+}
+
+export const defaultSiteContent = {
+  companyProfile,
+  productCatalog,
+  applicationScenarios,
+  productCategories,
+  honors,
+  pageSections,
 }
 
 export default {
   productCatalog,
   applicationScenarios,
+  productCategories,
   rootNavigation,
   newsItems,
   honorItems,
+  honors,
   companyProfile,
+  pageSections,
+  defaultSiteContent,
 }

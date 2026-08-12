@@ -16,19 +16,10 @@ const inquiryOpen = ref(false)
 const currentSlide = ref(0)
 const progressVersion = ref(0)
 const reducedMotion = prefersReducedMotion()
-const desktopScrollMedia = window.matchMedia('(min-width: 901px)')
 const slideDuration = 8000
 let heroCtx = null
 let timer = null
-let wheelTimer = null
-let wheelLocked = false
 let heroTimeline = null
-let branchWheelTimer = null
-let branchWheelLocked = false
-
-function usesDesktopScreenScroll() {
-  return desktopScrollMedia.matches
-}
 
 const heroSlides = [
   {
@@ -124,95 +115,11 @@ function selectSlide(index) {
   resetAutoSlide()
 }
 
-function handleHomeWheel(event) {
-  if (!isHome || Math.abs(event.deltaY) < 8) return
-  event.preventDefault()
-  if (wheelLocked) return
-  wheelLocked = true
-  const viewport = window.innerHeight
-  const currentPage = Math.round(window.scrollY / viewport)
-  const direction = event.deltaY > 0 ? 1 : -1
-  const targetPage = Math.min(5, Math.max(0, currentPage + direction))
-  window.scrollTo({ top: targetPage * viewport, behavior: 'smooth' })
-  wheelTimer = window.setTimeout(() => {
-    wheelLocked = false
-  }, 650)
-}
-
-function getBranchSlides() {
-  return [...document.querySelectorAll(
-    '.internal-page > .page-hero-screen, .internal-page > .internal-hero, .internal-page > .internal-body:not(.contact-page-body), .internal-page > .contact-page-body > .contact-screen, .internal-page > .products-hero, .internal-page > .product-system, .internal-page > .application-scenarios, .internal-page > .market-network, .internal-page > .market-partners, .internal-page > .market-projects, .internal-page > .market-project-archive, .honors-page > .honors-screen, .about-editorial > .about-editorial-section, .site-footer',
-  )]
-}
-
-function handleBranchWheel(event) {
-  if (isHome || Math.abs(event.deltaY) < 8) return
-
-  const slides = getBranchSlides()
-  if (slides.length < 2 || branchWheelLocked) {
-    if (slides.length >= 2) event.preventDefault()
-    return
-  }
-
-  const currentScroll = window.scrollY + window.innerHeight * 0.35
-  let currentIndex = 0
-  slides.forEach((slide, index) => {
-    const top = slide.getBoundingClientRect().top + window.scrollY
-    if (top <= currentScroll) currentIndex = index
-  })
-
-  // The footer is intentionally shorter than a viewport. At the document
-  // bottom its top may still be below the selection threshold, so treat it as
-  // the active screen to keep the upward transition from skipping screen 2.
-  const atDocumentBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 8
-  if (atDocumentBottom) currentIndex = slides.length - 1
-
-  const direction = event.deltaY > 0 ? 1 : -1
-  const activeSlide = slides[currentIndex]
-  const boundaryTolerance = 8
-  if (activeSlide) {
-    const rect = activeSlide.getBoundingClientRect()
-    const slideTop = rect.top + window.scrollY
-    const slideBottom = rect.bottom + window.scrollY
-    const viewportTop = window.scrollY
-    const viewportBottom = viewportTop + window.innerHeight
-    const slideExceedsViewport = slideBottom - slideTop > window.innerHeight + boundaryTolerance
-    const hasRoomWithinSlide = direction > 0
-      ? viewportBottom < slideBottom - boundaryTolerance
-      : viewportTop > slideTop + boundaryTolerance
-
-    if (slideExceedsViewport && hasRoomWithinSlide) return
-  }
-
-  const targetIndex = Math.min(slides.length - 1, Math.max(0, currentIndex + direction))
-
-  if (targetIndex === currentIndex) return
-
-  event.preventDefault()
-  branchWheelLocked = true
-  if (targetIndex === 0) {
-    // The fixed header is already reserved in the document flow. Returning to
-    // screen 1 must therefore land at the real document top, not at the
-    // hero's visual start below the header.
-    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
-  } else {
-    slides[targetIndex]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  branchWheelTimer = window.setTimeout(() => {
-    branchWheelLocked = false
-  }, 800)
-}
-
 onMounted(async () => {
   if (!isHome) {
     if (window.location.pathname === '/products/' && !window.location.hash) {
       history.scrollRestoration = 'manual'
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
-    }
-    if (usesDesktopScreenScroll()) {
-      document.documentElement.classList.add('branch-scroll-lock')
-      window.addEventListener('wheel', handleBranchWheel, { passive: false })
     }
     if (window.location.hash) {
       await nextTick()
@@ -225,11 +132,6 @@ onMounted(async () => {
   }
   history.scrollRestoration = 'manual'
   window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
-  if (usesDesktopScreenScroll()) {
-    document.documentElement.classList.add('home-scroll-lock')
-    document.querySelector('.home-main')?.style.setProperty('min-height', '500dvh')
-    window.addEventListener('wheel', handleHomeWheel, { passive: false })
-  }
   const homeRoot = document.querySelector('.home-main')
   heroCtx = createGsapContext(homeRoot, () => {
     scrollFadeInAll('.brand-stats, .product-system, .news-highlights, .home-contact-cta', homeRoot, { fromY: 18, stagger: 0.1 })
@@ -241,13 +143,6 @@ onBeforeUnmount(() => {
   heroTimeline?.kill()
   heroCtx?.revert()
   stopAutoSlide()
-  window.removeEventListener('wheel', handleHomeWheel)
-  if (wheelTimer) window.clearTimeout(wheelTimer)
-  window.removeEventListener('wheel', handleBranchWheel)
-  if (branchWheelTimer) window.clearTimeout(branchWheelTimer)
-  branchWheelLocked = false
-  document.documentElement.classList.remove('branch-scroll-lock')
-  document.documentElement.classList.remove('home-scroll-lock')
   history.scrollRestoration = 'auto'
 })
 </script>

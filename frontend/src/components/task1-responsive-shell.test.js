@@ -183,8 +183,8 @@ describe('task 1 shared responsive shell', () => {
     const navLinkRule = getRule(narrowDesktop, '.site-header nav > a, .site-header nav .nav-item > a')
     const navCtaRule = getRule(narrowDesktop, '.site-header .nav-cta')
 
-    assert.equal(declarationValue(headerRule, 'padding'), '0 clamp(16px, 2vw, 24px)')
-    assert.equal(declarationValue(logoRule, 'width'), 'clamp(190px, 22vw, 264px)')
+    assert.equal(declarationValue(headerRule, 'padding'), '0 32px')
+    assert.equal(declarationValue(logoRule, 'width'), '300px')
     assert.equal(declarationValue(navRule, 'gap'), 'clamp(4px, 0.6vw, 8px)')
     assert.equal(declarationValue(navRule, 'font-size'), '14px')
     assert.equal(declarationValue(navLinkRule, 'padding'), '10px clamp(4px, 0.55vw, 7px)')
@@ -299,7 +299,6 @@ describe('task 1 iPhone 15 Pro mobile adaptation', () => {
       block.includes('.home-main > .products-hero') && block.includes('.products-hero-rail'),
     )
 
-    assert.match(mobileHome, /html\.home-scroll-lock\s*\{[\s\S]*scroll-snap-type:\s*none/)
     assert.match(mobileHome, /\.home-main\s*\{[\s\S]*min-height:\s*0\s*!important/)
     assert.match(mobileHome, /\.home-main > section:not\(\.hero-stage\)\s*\{[\s\S]*min-height:\s*auto/)
     assert.match(mobileHome, /\.home-main > \.brand-stats,[\s\S]*padding:\s*64px 20px/)

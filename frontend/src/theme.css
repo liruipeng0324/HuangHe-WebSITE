@@ -1,26 +1,31 @@
 :root {
-  --hh-blue-50: rgb(245, 248, 251);
-  --hh-blue-100: rgb(220, 234, 245);
-  --hh-blue-200: rgb(196, 218, 235);
-  --hh-blue-300: rgb(125, 183, 232);
-  --hh-blue-400: rgb(121, 187, 255);
-  --hh-blue-500: rgb(51, 126, 204);
-  --hh-blue-600: rgb(35, 100, 171);
-  --hh-blue-700: rgb(24, 76, 128);
-  --hh-text-primary: #10324f;
-  --hh-text-secondary: #5b7288;
-  --hh-text-muted: #7a8fa4;
+  --hh-brand-primary: #0e61ac;
+  --hh-brand-deep: #073b6d;
+  --hh-brand-deeper: #052b4f;
+  --hh-brand-soft: #faf2e0;
+  --hh-brand-soft-deep: #f1e2c1;
+  --hh-blue-50: var(--hh-brand-soft);
+  --hh-blue-100: var(--hh-brand-soft-deep);
+  --hh-blue-200: #d9c28f;
+  --hh-blue-300: #82b1d8;
+  --hh-blue-400: #2879bd;
+  --hh-blue-500: var(--hh-brand-primary);
+  --hh-blue-600: #0a4f8d;
+  --hh-blue-700: var(--hh-brand-deep);
+  --hh-text-primary: #183247;
+  --hh-text-secondary: #5f7180;
+  --hh-text-muted: #7c8b94;
   --hh-text-on-primary: #ffffff;
   --hh-ink-900: var(--hh-text-primary);
   --hh-ink-600: var(--hh-text-secondary);
-  --hh-surface-base: #ffffff;
-  --hh-surface-soft: var(--hh-blue-50);
-  --hh-surface-panel: rgba(255, 255, 255, 0.82);
-  --hh-border-color: rgba(16, 50, 79, 0.14);
-  --hh-border-strong: rgba(16, 50, 79, 0.26);
-  --hh-shadow-sm: 0 8px 20px rgba(16, 50, 79, 0.10);
-  --hh-shadow-md: 0 14px 34px rgba(51, 126, 204, 0.18);
-  --hh-shadow-lg: 0 20px 48px rgba(51, 126, 204, 0.24);
+  --hh-surface-base: #fffdf8;
+  --hh-surface-soft: var(--hh-brand-soft);
+  --hh-surface-panel: rgba(255, 253, 248, 0.88);
+  --hh-border-color: rgba(24, 50, 71, 0.14);
+  --hh-border-strong: rgba(24, 50, 71, 0.26);
+  --hh-shadow-sm: 0 8px 20px rgba(24, 50, 71, 0.10);
+  --hh-shadow-md: 0 14px 34px rgba(14, 97, 172, 0.18);
+  --hh-shadow-lg: 0 20px 48px rgba(14, 97, 172, 0.24);
   --hh-radius-sm: 4px;
   --hh-radius-md: 7px;
   --hh-radius-lg: 10px;
@@ -28,7 +33,7 @@
   --hh-motion-fast: 180ms;
   --hh-motion-drawer: 300ms;
   --hh-motion-reveal: 480ms;
-  --hh-focus-ring: 0 0 0 3px rgba(121, 187, 255, 0.28);
+  --hh-focus-ring: 0 0 0 3px rgba(14, 97, 172, 0.28);
   --hh-page-gutter: clamp(24px, 7vw, 120px);
   --hh-mobile-header-height: 90px;
   --hh-shell-utility-bg: var(--hh-surface-base);
@@ -40,19 +45,19 @@
   --hh-shell-header-border: var(--hh-border-color);
   --hh-shell-menu-bg: var(--hh-surface-base);
   --hh-shell-menu-text: var(--hh-text-primary);
-  --hh-shell-accent: var(--hh-blue-500);
-  --hh-shell-accent-hover: var(--hh-blue-400);
+  --hh-shell-accent: var(--hh-brand-primary);
+  --hh-shell-accent-hover: var(--hh-blue-600);
   --hh-shell-accent-contrast: var(--hh-text-on-primary);
-  --hh-shell-footer-bg: var(--hh-text-primary);
+  --hh-shell-footer-bg: var(--hh-brand-deeper);
   --hh-shell-footer-text: var(--hh-text-on-primary);
-  --hh-shell-footer-muted: var(--hh-blue-100);
-  --hh-shell-footer-border: rgba(198, 226, 255, 0.2);
+  --hh-shell-footer-muted: var(--hh-brand-soft-deep);
+  --hh-shell-footer-border: rgba(250, 242, 224, 0.2);
   --hh-shell-form-bg: var(--hh-surface-base);
   --hh-shell-form-text: var(--hh-text-primary);
   --hh-shell-form-muted: var(--hh-text-secondary);
   --hh-shell-form-border: var(--hh-border-color);
-  --hh-home-hero-bg: var(--hh-blue-50);
-  --hh-home-section-bg: var(--hh-blue-100);
+  --hh-home-hero-bg: var(--hh-brand-soft);
+  --hh-home-section-bg: var(--hh-brand-soft-deep);
   --hh-home-panel-bg: var(--hh-surface-panel);
   --p-primary-50: var(--hh-blue-50);
   --p-primary-100: var(--hh-blue-100);
@@ -62,7 +67,7 @@
   --p-primary-500: var(--hh-blue-500);
   --p-primary-color: var(--hh-blue-500);
   --p-content-border-radius: var(--hh-radius-lg);
-  --p-focus-ring-color: rgba(121, 187, 255, 0.28);
+  --p-focus-ring-color: rgba(14, 97, 172, 0.28);
 }
 
 body {
@@ -90,8 +95,8 @@ body {
 
 .p-button:hover,
 .p-button:focus-visible {
-  background-color: var(--hh-blue-400);
-  border-color: var(--hh-blue-400);
+  background-color: var(--hh-blue-600);
+  border-color: var(--hh-blue-600);
 }
 
 .p-card {
@@ -122,7 +127,7 @@ body {
 
 .p-inputtext:enabled:focus {
   border-color: var(--hh-blue-500);
-  box-shadow: 0 0 0 3px rgba(121, 187, 255, 0.24);
+  box-shadow: 0 0 0 3px rgba(14, 97, 172, 0.24);
 }
 
 /* PrimeVue Tabs: match previous visual style */
@@ -163,6 +168,6 @@ body {
 
 @media (max-width: 900px) {
   :root {
-    --hh-mobile-header-height: calc(68px + env(safe-area-inset-top, 0px));
+    --hh-mobile-header-height: calc(76px + env(safe-area-inset-top, 0px));
   }
 }

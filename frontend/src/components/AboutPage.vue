@@ -1,6 +1,7 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createGsapContext, gsap, prefersReducedMotion, scrollFadeInAll } from '../animations/gsap.js'
+import { useSiteContent } from '../composables/useSiteContent.js'
 import CompanyTimeline from './CompanyTimeline.vue'
 import OrganizationChart from './OrganizationChart.vue'
 import ProductionCapacity from './ProductionCapacity.vue'
@@ -10,6 +11,7 @@ import testingEquipmentData from '../data/testingEquipmentData.js'
 const rootEl = ref(null)
 const profileExpanded = ref(false)
 const isMobileViewport = ref(window.matchMedia('(max-width: 900px)').matches)
+const siteContent = useSiteContent()
 let ctx = null
 let mobileAboutMedia = null
 let sectionObserver = null
@@ -31,12 +33,24 @@ function sectionIdFromHash() {
 
 const activeSectionId = ref(sectionIdFromHash() || 'intro')
 
-const profileParagraphs = [
+const fallbackProfileParagraphs = [
   '武汉市黄鹤电线电缆一厂有限公司（简称“黄鹤线缆”）地处九省通衢湖北省武汉市，始创于1999年，专业从事电线电缆的研发、生产与销售。公司占地面积3.3万平方米，拥有员工120余人，注册资金2亿元，总资产3亿元，年产销规模可达10亿元，制造车间、生产线设备、检验测试设备均达国内先进水平。',
   '公司产品销售网络遍布全国，并先后出口马来西亚、新加坡、越南等国家，能够生产35kV及以下交联聚乙烯绝缘电力电缆，低烟无卤、低烟低卤、阻燃、耐火系列的电力电缆、控制电缆及消防应急照明用电缆，高低压架空绝缘导线系列、裸导线、布电线、预制分支线电缆、矿物绝缘电缆、光伏电缆等多种产品。',
   '公司不断加强新产品研发和技术支持能力，持续推进产品创新升级，并积极引入新技术和新产品。近两年连续引进高效、节能、环保的自动化线缆装备，为进一步满足客户需求和拓展新市场提供了可靠保障。',
   '“黄鹤人”牌先后荣获国家免检、湖北名牌产品、湖北省著名商标、武汉名牌产品、武汉制造业百强等多项荣誉，并参与城农网改造、水利电力、高速公路、机场、铁路、冶金、石化、轻轨、地铁、隧道、房地产及大专院校等重点工程项目建设。',
 ]
+
+const aboutSections = computed(() => siteContent.content.pageSections?.about || {})
+const profileParagraphs = computed(() => {
+  const intro = siteContent.content.companyProfile?.intro
+  return [
+    typeof intro === 'string' && intro.trim() ? intro : fallbackProfileParagraphs[0],
+    ...fallbackProfileParagraphs.slice(1),
+  ]
+})
+const profileSectionTitle = computed(() => (
+  aboutSections.value.profile?.title || '企业简介'
+))
 
 const qualitySteps = [
   '原材料确认',
@@ -126,24 +140,12 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="rootEl" class="about-editorial">
-    <nav class="about-mobile-section-index" aria-label="关于我们章节">
-      <div class="about-mobile-section-index-track">
-        <a
-          v-for="item in sectionNavigation"
-          :key="item.id"
-          :href="item.href"
-          :aria-current="activeSectionId === item.id ? 'location' : undefined"
-          @click="handleSectionNavigation($event, item)"
-        >{{ item.label }}</a>
-      </div>
-    </nav>
-
     <section id="intro" class="about-editorial-section about-editorial-intro section-pad">
       <div class="about-editorial-intro-layout">
         <div class="about-editorial-intro-copy">
           <div class="about-editorial-section-label" data-about-reveal>
             <span>COMPANY PROFILE</span>
-            <b>企业简介</b>
+            <b>{{ profileSectionTitle }}</b>
           </div>
           <div class="about-editorial-intro-body" data-about-reveal>
             <p>{{ profileParagraphs[0] }}</p>

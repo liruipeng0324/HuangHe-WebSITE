@@ -21,6 +21,13 @@ const standardChart = Object.freeze({
   majorGap: 244,
   directStart: centerX + 500,
   directStep: 92,
+  childGap: 84,
+  coreStart: 18,
+  coreStep: 88,
+  majorTop: 266,
+  departmentTop: 386,
+  directTop: 104,
+  directLabelTop: 76,
 })
 const compactChart = Object.freeze({
   width: 1220,
@@ -29,6 +36,28 @@ const compactChart = Object.freeze({
   majorGap: 184,
   directStart: 1000,
   directStep: 82,
+  childGap: 84,
+  coreStart: 18,
+  coreStep: 88,
+  majorTop: 266,
+  departmentTop: 386,
+  directTop: 104,
+  directLabelTop: 76,
+})
+const mobileChart = Object.freeze({
+  width: 440,
+  height: 360,
+  centerX: 220,
+  majorGap: 80,
+  directStart: 316,
+  directStep: 60,
+  childGap: 40,
+  coreStart: 14,
+  coreStep: 64,
+  majorTop: 206,
+  departmentTop: 270,
+  directTop: 160,
+  directLabelTop: 136,
 })
 const chartMetrics = ref(standardChart)
 const organizationFit = ref({
@@ -85,7 +114,7 @@ function buildLayout(root, metrics = standardChart) {
       kind: 'core',
       level: index,
       x: metrics.centerX,
-      y: 18 + index * 88,
+      y: metrics.coreStart + index * metrics.coreStep,
     })
   })
 
@@ -99,11 +128,11 @@ function buildLayout(root, metrics = standardChart) {
       level: 3,
       order: index + 1,
       x: majorStart + index * majorGap,
-      y: 266,
+      y: metrics.majorTop,
     })
 
     const children = node.children || []
-    const childGap = children.length > 1 ? 84 : 0
+    const childGap = children.length > 1 ? metrics.childGap : 0
     children.forEach((child, childIndex) => {
       nodes.push({
         ...child,
@@ -111,7 +140,7 @@ function buildLayout(root, metrics = standardChart) {
         kind: 'department',
         level: 4,
         x: majorStart + index * majorGap + (childIndex - (children.length - 1) / 2) * childGap,
-        y: 386,
+        y: metrics.departmentTop,
       })
     })
   })
@@ -123,7 +152,7 @@ function buildLayout(root, metrics = standardChart) {
       kind: 'direct',
       level: 2,
       x: metrics.directStart + index * metrics.directStep,
-      y: 104,
+      y: metrics.directTop,
     })
   })
 
@@ -211,10 +240,11 @@ function updateOrganizationFit() {
 
   const measuredWidth = viewportEl.value.clientWidth
   const viewportWidth = Math.min(measuredWidth, viewportEl.value.getBoundingClientRect().width)
-  const layout = viewportWidth > 760 && viewportWidth <= 1100 ? 'compact' : 'wide'
-  const design = layout === 'compact' ? compactChart : standardChart
+  const layout = viewportWidth <= 760 ? 'mobile' : (viewportWidth <= 1100 ? 'compact' : 'wide')
+  const design = layout === 'mobile' ? mobileChart : (layout === 'compact' ? compactChart : standardChart)
   const naturalScale = viewportWidth > 0 ? Math.min(1, viewportWidth / design.width) : 1
-  const mode = naturalScale >= MIN_READABLE_SCALE ? 'fit' : 'scroll'
+  // 移动端必须完整呈现整张 PC 架构图，允许缩小但不切换为横向裁剪模式。
+  const mode = layout === 'mobile' || naturalScale >= MIN_READABLE_SCALE ? 'fit' : 'scroll'
   const scale = mode === 'fit' ? naturalScale : 1
   const wasScrollable = organizationFit.value.mode === 'scroll'
 
@@ -278,41 +308,37 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="organization-chart-mobile" aria-label="组织机构层级">
-      <ol class="organization-chart-mobile-hierarchy">
-        <li>
-          <span class="organization-chart-mobile-node is-chairman">{{ mobileChairman.name }}</span>
-          <ol v-if="mobileGeneralManager">
-            <li>
-              <span class="organization-chart-mobile-node is-general-manager">{{ mobileGeneralManager.name }}</span>
-
-              <div v-if="mobileDirectReports.length" class="organization-chart-mobile-direct">
-                <h3>总经理直属</h3>
-                <ul class="organization-chart-mobile-direct-list">
-                  <li v-for="node in mobileDirectReports" :key="node.id">
-                    <span class="organization-chart-mobile-node is-direct">{{ node.name }}</span>
-                  </li>
-                </ul>
-              </div>
-
-              <ol v-if="mobileChiefEngineer">
-                <li>
-                  <span class="organization-chart-mobile-node is-chief-engineer">{{ mobileChiefEngineer.name }}</span>
-                  <ul class="organization-chart-mobile-branches">
-                    <li v-for="branch in mobileMajorBranches" :key="branch.id">
-                      <span class="organization-chart-mobile-node is-branch">{{ branch.name }}</span>
-                      <ul v-if="branch.children?.length">
-                        <li v-for="department in branch.children" :key="department.id">
-                          <span class="organization-chart-mobile-node is-department">{{ department.name }}</span>
-                        </li>
-                      </ul>
-                    </li>
-                  </ul>
-                </li>
-              </ol>
-            </li>
-          </ol>
-        </li>
-      </ol>
+      <div class="organization-chart-mobile-core">
+        <span class="organization-chart-mobile-node is-chairman">{{ mobileChairman.name }}</span>
+        <span v-if="mobileGeneralManager" class="organization-chart-mobile-node is-general-manager">{{ mobileGeneralManager.name }}</span>
+      </div>
+      <div v-if="mobileDirectReports.length" class="organization-chart-mobile-direct-compact">
+        <span class="organization-chart-mobile-direct-label">总经理直属</span>
+        <div class="organization-chart-mobile-direct-items">
+          <span
+            v-for="node in mobileDirectReports"
+            :key="node.id"
+            class="organization-chart-mobile-node is-direct"
+          >{{ node.name }}</span>
+        </div>
+      </div>
+      <div v-if="mobileChiefEngineer" class="organization-chart-mobile-compact-list">
+        <span class="organization-chart-mobile-node is-chief-engineer">{{ mobileChiefEngineer.name }}</span>
+        <div
+          v-for="branch in mobileMajorBranches"
+          :key="branch.id"
+          class="organization-chart-mobile-branch"
+        >
+          <span class="organization-chart-mobile-node is-branch">{{ branch.name }}</span>
+          <div class="organization-chart-mobile-departments">
+            <span
+              v-for="department in branch.children || []"
+              :key="department.id"
+              class="organization-chart-mobile-node is-department"
+            >{{ department.name }}</span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div
@@ -358,7 +384,7 @@ onBeforeUnmount(() => {
         <span
           v-if="directNodes.length"
           class="organization-chart-direct-label"
-          :style="{ left: `${directNodes[0].x - 55}px`, top: '76px' }"
+          :style="{ left: `${directNodes[0].x - 55}px`, top: `${chartMetrics.directLabelTop}px` }"
         >总经理直属</span>
 
         <ul class="organization-chart-nodes" aria-label="组织架构节点">
@@ -656,6 +682,60 @@ onBeforeUnmount(() => {
 
 /* 修改移动端断点：当前断点允许组织架构保持完整宽度并横向触摸滑动。 */
 @media (max-width: 760px) {
+  .organization-chart-heading {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .organization-chart-heading p {
+    max-width: 100%;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .organization-chart[data-diagram-layout='mobile'] .organization-chart-node.is-level-0 .organization-chart-card {
+    width: 128px;
+    height: 42px;
+    font-size: 18px;
+  }
+
+  .organization-chart[data-diagram-layout='mobile'] .organization-chart-node.is-level-1 .organization-chart-card {
+    width: 122px;
+    height: 40px;
+    font-size: 17px;
+  }
+
+  .organization-chart[data-diagram-layout='mobile'] .organization-chart-node.is-level-2 .organization-chart-card {
+    width: 110px;
+    height: 38px;
+    font-size: 15px;
+  }
+
+  .organization-chart[data-diagram-layout='mobile'] .organization-chart-node.is-major .organization-chart-card {
+    width: 72px;
+    height: 44px;
+    font-size: 15px;
+    line-height: 1.1;
+  }
+
+  .organization-chart[data-diagram-layout='mobile'] .organization-chart-node.is-major .organization-chart-node-code {
+    top: 3px;
+    right: 3px;
+    font-size: 7px;
+  }
+
+  .organization-chart[data-diagram-layout='mobile'] .organization-chart-node.is-department .organization-chart-card {
+    width: 36px;
+    height: 72px;
+    font-size: 14px;
+  }
+
+  .organization-chart[data-diagram-layout='mobile'] .organization-chart-node.is-direct .organization-chart-card {
+    width: 54px;
+    height: 36px;
+    font-size: 14px;
+  }
+
   .organization-chart-heading h2 {
     font-size: clamp(32px, 8.5vw, 36px);
   }

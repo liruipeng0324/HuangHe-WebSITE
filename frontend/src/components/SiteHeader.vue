@@ -46,8 +46,12 @@ const navigationItems = computed(() =>
   rootNavigation.filter((item) => requiredRootPaths.includes(item.href)),
 )
 
+const activeRootPath = computed(() => (
+  props.activePath.startsWith('/news/') ? '/news/' : props.activePath
+))
+
 const activeKey = computed(() => {
-  const match = navigationItems.value.find((item) => item.href === props.activePath)
+  const match = navigationItems.value.find((item) => item.href === activeRootPath.value)
   return match?.key ?? 'home'
 })
 
@@ -77,13 +81,9 @@ function handleInquiry() {
   emit('open-inquiry')
 }
 
-function defaultMobileMenuKey() {
-  return submenuKeys.has(activeKey.value) ? activeKey.value : ''
-}
-
 function toggleMenu() {
   menuOpen.value = !menuOpen.value
-  if (menuOpen.value) openMobileMenuKey.value = defaultMobileMenuKey()
+  if (menuOpen.value) openMobileMenuKey.value = ''
 }
 
 function toggleMobileSubmenu(key) {

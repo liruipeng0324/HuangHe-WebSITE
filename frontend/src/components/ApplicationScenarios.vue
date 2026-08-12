@@ -1,10 +1,42 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { applicationScenarios } from '../data/siteContent.js'
+import { useSiteContent } from '../composables/useSiteContent.js'
 import { createGsapContext, scrollStagger, gsap } from '../animations/gsap.js'
 
 const props = defineProps({ context: { type: String, default: 'home' } })
 const emit = defineEmits(['select-scenario'])
+
+const siteContent = useSiteContent()
+const DEFAULT_SCENARIO_PRESENTATION = Object.freeze({
+  title: '应用场景',
+  englishTitle: 'Application Scenario',
+  description: '查看对应产品目录。',
+  icon: '•',
+  image: '/cable-assets/hero-network.png',
+})
+
+function adaptScenario(scenario) {
+  const record = scenario && typeof scenario === 'object' ? scenario : {}
+  const key = typeof record.key === 'string' ? record.key.trim() : ''
+  if (!key) return null
+
+  return {
+    ...record,
+    key,
+    title: typeof record.title === 'string' && record.title.trim() ? record.title : DEFAULT_SCENARIO_PRESENTATION.title,
+    englishTitle: typeof record.englishTitle === 'string' && record.englishTitle.trim() ? record.englishTitle : DEFAULT_SCENARIO_PRESENTATION.englishTitle,
+    description: typeof record.description === 'string' && record.description.trim() ? record.description : DEFAULT_SCENARIO_PRESENTATION.description,
+    icon: typeof record.icon === 'string' && record.icon.trim() ? record.icon : DEFAULT_SCENARIO_PRESENTATION.icon,
+    image: typeof record.image === 'string' && record.image.trim() ? record.image : DEFAULT_SCENARIO_PRESENTATION.image,
+  }
+}
+
+const applicationScenarios = computed(() => (
+  Array.isArray(siteContent.content.applicationScenarios)
+    ? siteContent.content.applicationScenarios.map(adaptScenario).filter(Boolean)
+    : []
+))
+
 const sectionTitle = computed(() => props.context === 'home' ? '从应用场景进入产品体系' : '按场景查看对应产品')
 const sectionIntro = computed(() => props.context === 'home' ? '以全幅浅蓝工业背景、中央标题和底部六类入口，先确认应用场景，再进入对应产品目录。' : '六类典型场景与产品目录保持联动，可直接切换对应筛选结果。')
 function handleScenarioClick(key) { if (props.context === 'products') emit('select-scenario', key) }

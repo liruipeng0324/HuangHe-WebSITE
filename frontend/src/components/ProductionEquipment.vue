@@ -17,6 +17,7 @@ const props = defineProps({
   },
 })
 
+// 两类设备统一沿用 PC 端分页：每页最多六张。
 const pageSize = 6
 const currentPage = ref(0)
 const isMobileViewport = ref(
@@ -284,7 +285,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div v-if="!isMobileViewport" class="production-equipment-toolbar" data-about-reveal>
+    <div class="production-equipment-toolbar" data-about-reveal>
       <span>设备目录 <b>{{ String(currentPage + 1).padStart(2, '0') }}</b> / {{ String(equipmentPages.length).padStart(2, '0') }}</span>
       <div class="production-equipment-controls">
         <button type="button" aria-label="上一页设备" :disabled="!canGoPrevious" @click="goToPage(currentPage - 1)">←</button>
@@ -293,7 +294,6 @@ onBeforeUnmount(() => {
     </div>
 
     <div
-      v-if="!isMobileViewport"
       class="production-equipment-stage"
       tabindex="0"
       aria-label="生产设备翻页区域"
@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="!isMobileViewport" class="production-equipment-dots" aria-label="设备页码">
+    <div class="production-equipment-dots" aria-label="设备页码">
       <button
         v-for="(_, pageIndex) in equipmentPages"
         :key="`equipment-dot-${pageIndex}`"
@@ -359,7 +359,7 @@ onBeforeUnmount(() => {
       ></button>
     </div>
 
-    <div v-if="isMobileViewport" class="production-equipment-mobile" data-about-reveal>
+    <div v-if="false" class="production-equipment-mobile" data-about-reveal>
       <div ref="mobileEquipmentGrid" class="production-equipment-mobile-grid">
         <figure
           v-for="(item, itemIndex) in mobileVisibleItems"
@@ -877,11 +877,21 @@ onBeforeUnmount(() => {
 
 @media (max-width: 900px) {
   .production-equipment-toolbar {
-    display: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 10px;
+    font-size: 12px;
   }
 
   .production-equipment-dots {
-    display: none;
+    display: flex;
+    justify-content: center;
+    margin-top: 12px;
+  }
+
+  .production-equipment-stage {
+    overflow: hidden;
   }
 
   .production-equipment-heading {

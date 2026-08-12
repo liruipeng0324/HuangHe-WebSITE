@@ -9,6 +9,22 @@ const aboutNavigation = readFileSync(path.join(root, 'data', 'aboutNavigation.js
 const style = readFileSync(path.join(root, 'style.css'), 'utf8')
 const main = readFileSync(path.join(root, 'main.js'), 'utf8')
 
+function cssBlockAfter(marker) {
+  const markerIndex = style.indexOf(marker)
+  assert.notEqual(markerIndex, -1, `Missing CSS marker: ${marker}`)
+
+  const openingBraceIndex = style.indexOf('{', markerIndex)
+  let depth = 0
+
+  for (let index = openingBraceIndex; index < style.length; index += 1) {
+    if (style[index] === '{') depth += 1
+    if (style[index] === '}') depth -= 1
+    if (depth === 0) return style.slice(markerIndex, index + 1)
+  }
+
+  throw new Error(`Unclosed CSS block after marker: ${marker}`)
+}
+
 describe('about navigation submenu', () => {
   it('contains the six about links without the duplicated honors entry', () => {
     for (const label of ['企业简介', '发展历程', '组织机构', '生产能力', '生产设备', '检测设备']) assert.match(aboutNavigation, new RegExp(label))
@@ -57,5 +73,35 @@ describe('about navigation submenu', () => {
     assert.match(component, /@keydown="handleMenuKeydown"/)
     assert.match(component, /function trapMenuFocus\(event\)/)
     assert.match(component, /menuButtonRef\.value\?\.focus\(\)/)
+  })
+
+  it('starts the shared mobile drawer collapsed and condenses expanded submenu links', () => {
+    const mobileNavigationLayer = cssBlockAfter('/* Mobile site redesign: reference-informed, native-scroll, phone-first. */')
+
+    assert.match(component, /function toggleMenu\(\) \{\s*menuOpen\.value = !menuOpen\.value\s*if \(menuOpen\.value\) openMobileMenuKey\.value = ''\s*\}/)
+    assert.doesNotMatch(component, /openMobileMenuKey\.value = defaultMobileMenuKey\(\)/)
+    assert.match(mobileNavigationLayer, /\.site-header > nav \.nav-submenu-intro,\s*\.site-header > nav \.nav-submenu-image,\s*\.site-header > nav \.nav-submenu-scenario-icon\s*\{\s*display:\s*none;/s)
+    assert.match(mobileNavigationLayer, /\.site-header > nav \.nav-submenu-links\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[^}]*gap:\s*0 12px;[^}]*padding:\s*4px 0 8px;/s)
+    assert.match(mobileNavigationLayer, /\.site-header > nav \.nav-submenu-links a\s*\{[^}]*min-width:\s*0;[^}]*min-height:\s*44px;[^}]*padding:\s*10px 0(?:\s*!important)?;[^}]*white-space:\s*normal;[^}]*line-height:\s*1\.4;/s)
+  })
+
+  it('normalizes news detail paths to the news navigation item', () => {
+    assert.match(component, /const activeRootPath = computed\(\(\) => \(\s*props\.activePath\.startsWith\('\/news\/'\) \? '\/news\/' : props\.activePath\s*\)\)/s)
+    assert.match(component, /item\.href === activeRootPath\.value/)
+    assert.match(component, /'site-header--page-hero': activePath !== '\/'/)
+  })
+
+  it('reuses the homepage hero navigation treatment for desktop page headers', () => {
+    const desktopNavigationLayer = cssBlockAfter('/* Desktop page-hero navigation: reuse the homepage Hero treatment. */')
+
+    assert.match(desktopNavigationLayer, /@media \(min-width: 901px\)/)
+    assert.match(desktopNavigationLayer, /\.site-header--page-hero\s*\{[\s\S]*?position:\s*fixed !important;[\s\S]*?background:\s*transparent;[\s\S]*?border-bottom-color:\s*transparent;/)
+    assert.match(desktopNavigationLayer, /\.site-header--page-hero\s*\{[\s\S]*?color:\s*#ffffff;/)
+    assert.match(desktopNavigationLayer, /\.site-header--page-hero \.hh-shell-menu > a,[\s\S]*?color:\s*#ffffff;/)
+    assert.match(desktopNavigationLayer, /\.site-header--page-hero:not\(:hover\):not\(:focus-within\):not\(\.site-header--compact\)[\s\S]*?\.hh-shell-menu \.nav-item > a\.active\s*\{[\s\S]*?color:\s*#ffffff;/)
+    assert.match(desktopNavigationLayer, /\.site-header--page-hero:not\(:hover\):not\(:focus-within\):not\(\.site-header--compact\)[\s\S]*?\.nav-item > a\.active::after,[\s\S]*?background:\s*#ffffff;/)
+    assert.match(desktopNavigationLayer, /\.site-header--page-hero:hover,[\s\S]*?\.site-header--page-hero:focus-within,[\s\S]*?\.site-header--page-hero\.site-header--compact\s*\{[\s\S]*?background:\s*rgba\(255, 255, 255, 0\.98\)/)
+    assert.match(style, /\.site-header--compact \.nav-submenu\s*\{\s*top:\s*75px;/)
+    assert.match(desktopNavigationLayer, /\.site-header--page-hero:not\(:hover\):not\(:focus-within\):not\(\.site-header--compact\).*\.header-brand-mark img[\s\S]*?filter:\s*brightness\(0\) invert\(1\)/)
   })
 })

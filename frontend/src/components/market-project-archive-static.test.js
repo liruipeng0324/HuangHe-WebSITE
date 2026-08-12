@@ -15,16 +15,14 @@ describe('market performance archive screen', () => {
     assert.match(component, /<h2 id="market-project-archive-title">主要业绩档案<\/h2>/)
   })
 
-  it('gives the archive an independent full-screen snap layout', () => {
-    assert.match(style, /\.branch-scroll-lock \.internal-page > \.market-project-archive/)
-    assert.match(style, /\.branch-scroll-lock \.internal-page > \.market-project-archive\s*\{[^}]*height:\s*calc\(100dvh - 75px\)[^}]*min-height:\s*calc\(100dvh - 75px\)[^}]*scroll-margin-top:\s*75px/s)
+  it('keeps the archive in normal document flow without page snap rules', () => {
+    assert.doesNotMatch(style, /\.branch-scroll-lock \.internal-page > \.market-project-archive/)
     assert.match(style, /\.market-project-archive-shell\s*\{[^}]*width:\s*min\(1480px, 100%\)/s)
     assert.match(style, /@media \(min-width: 901px\) and \(max-height: 780px\)[\s\S]*\.market-project-list li\s*\{[^}]*padding-top:\s*9px/s)
-    assert.match(style, /@media \(max-width: 900px\)[\s\S]*\.branch-scroll-lock \.internal-page > \.market-project-archive\s*\{[^}]*height:\s*auto[^}]*min-height:\s*auto/s)
   })
 
-  it('includes the archive in the custom branch wheel slide sequence', () => {
-    assert.match(app, /\.internal-page > \.market-projects, \.internal-page > \.market-project-archive/)
+  it('does not register the archive in a custom branch wheel sequence', () => {
+    assert.doesNotMatch(app, /\.internal-page > \.market-projects, \.internal-page > \.market-project-archive/)
   })
 
   it('uses a controlled category color system with an active archive accent', () => {

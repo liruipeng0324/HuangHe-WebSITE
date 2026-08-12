@@ -146,9 +146,30 @@ PowerShell 输出曾出现乱码，但当前源码扫描没有发现同类残留
 
 ## 9. 修改原则
 
-- 产品和场景内容保持单一数据来源，优先修改 `siteContent.js`。
+- 已纳入 CMS 的公司资料、产品、场景、分类、荣誉和页面区块以 Django Admin 为内容来源；`siteContent.js` 仅作为 API 失败时的前端回退基线。
 - 所有官网图片优先使用本地 `/cable-assets/` 素材。
 - 保持中文文案为有效 UTF-8，不要把控制台乱码复制回源码。
 - 不要提交 `.venv/`、`frontend/node_modules/`、运行日志或临时构建产物以外的缓存文件。
 - 不要在未确认的情况下添加企业规模、营收、客户数量、认证等数字化宣传口径。
 - 任何新任务完成后，将结论和未完成项同步回 `.superpowers/sdd/progress.md`。
+
+## 10. 官网内容管理系统
+
+- 后台入口：`/admin/`。
+- 公开内容接口：`GET /api/site-content/`；现有 `/api/news/` 和询价接口保持独立。
+- 管理内容：公司资料、产品、产品分类、应用场景、荣誉证书、页面区块和新闻。
+- 用户组：`内容编辑员`、`内容发布员`、`咨询处理员`。编辑员只能保存草稿；发布员可以发布、下线和删除内容；咨询处理员只处理询价。
+- 初始迁移已冻结当前官网内容：10 个产品、6 个场景、6 个分类、19 项荣誉和 17 个页面区块。
+- 前端通过 `frontend/src/data/cmsContent.js` 单例加载 CMS 内容；网络失败、非 2xx、非法 JSON 或契约无效时回退静态数据。服务端合法空集合不会恢复旧内容。
+- 开发环境在 `DEBUG=True` 时可由 Django 提供 `/media/`；生产环境必须由 Nginx、IIS 或对象存储提供 `/media/`。
+- 部署前备份 `db.sqlite3` 和 `media/`，然后执行：
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py check
+```
+
+- CMS 设计、实施和 QA 记录位于：
+  - `docs/superpowers/specs/2026-08-11-website-content-cms-design.zh-CN.md`
+  - `docs/superpowers/plans/2026-08-11-website-content-cms.md`
+  - `.superpowers/sdd/cms-final-qa-report.md`

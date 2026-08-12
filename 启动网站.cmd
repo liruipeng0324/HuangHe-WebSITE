@@ -7,6 +7,7 @@ set "SITE_URL=http://localhost:8000/"
 set "SERVER_HOST=0.0.0.0"
 set "SERVER_PORT=8000"
 set "MANAGE_FILE=%PROJECT_ROOT%manage.py"
+set "SERVER_PROBE=%PROJECT_ROOT%scripts\check-local-server.ps1"
 set "VENV_PYTHON=%PROJECT_ROOT%.venv\Scripts\python.exe"
 set "VENV_SITE_PACKAGES=%PROJECT_ROOT%.venv\Lib\site-packages"
 set "PYTHON_EXE=%VENV_PYTHON%"
@@ -34,6 +35,12 @@ if not exist "%MANAGE_FILE%" (
   exit /b 1
 )
 
+if not exist "%SERVER_PROBE%" (
+  echo [ERROR] Missing server probe: "%SERVER_PROBE%"
+  pause
+  exit /b 1
+)
+
 rem Reuse the project's installed Django packages when using the fallback runtime.
 if exist "%VENV_SITE_PACKAGES%" set "PYTHONPATH=%VENV_SITE_PACKAGES%;%PYTHONPATH%"
 
@@ -45,25 +52,39 @@ if errorlevel 1 (
   exit /b 1
 )
 
-rem If the site is already running, avoid starting a duplicate server.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-WebRequest -Uri '%SITE_URL%' -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 500) { exit 0 } } catch {} ; exit 1"
-if not errorlevel 1 goto :open_site
+rem Distinguish a healthy server, a free port, and an unhealthy occupied port.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SERVER_PROBE%" -Port %SERVER_PORT% -Url "%SITE_URL%" -TimeoutSec 5
+set "SERVER_STATE=%ERRORLEVEL%"
+if "%SERVER_STATE%"=="0" goto :open_site
+if "%SERVER_STATE%"=="2" goto :start_server
+if "%SERVER_STATE%"=="3" goto :port_occupied
+echo [ERROR] Server preflight failed with exit code %SERVER_STATE%.
+pause
+exit /b 1
 
+:start_server
 echo Starting HuangHe Django server...
-start "HuangHe Django Server" cmd /k "cd /d "%PROJECT_ROOT%" && set "PYTHONPATH=%PYTHONPATH%" && "%PYTHON_EXE%" "%MANAGE_FILE%" runserver %SERVER_HOST%:%SERVER_PORT%"
+start "HuangHe Django Server" cmd /k "cd /d "%PROJECT_ROOT%" && set "PYTHONPATH=%PYTHONPATH%" && "%PYTHON_EXE%" "%MANAGE_FILE%" runserver %SERVER_HOST%:%SERVER_PORT% --noreload"
 
 set /a ATTEMPTS=0
 :wait_for_server
 timeout /t 1 /nobreak >nul
 set /a ATTEMPTS+=1
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r=Invoke-WebRequest -Uri '%SITE_URL%' -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 500) { exit 0 } } catch {} ; exit 1"
-if not errorlevel 1 goto :open_site
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SERVER_PROBE%" -Port %SERVER_PORT% -Url "%SITE_URL%" -TimeoutSec 5 >nul 2>&1
+set "SERVER_STATE=%ERRORLEVEL%"
+if "%SERVER_STATE%"=="0" goto :open_site
 if %ATTEMPTS% GEQ 30 (
   echo [ERROR] Server did not respond within 30 seconds.
   pause
   exit /b 1
 )
 goto :wait_for_server
+
+:port_occupied
+echo [ERROR] Port %SERVER_PORT% is occupied, but the website is not healthy.
+echo Stop or repair the process reported above, then run this script again.
+pause
+exit /b 1
 
 :open_site
 echo Opening %SITE_URL%

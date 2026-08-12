@@ -299,4 +299,74 @@ import productionCapacityData from '../data/productionCapacityData.js'
     min-width: 0;
   }
 }
+
+@media (max-width: 900px) {
+  .production-capacity-table-wrap {
+    overflow: visible;
+    border: 1px solid rgba(22, 135, 217, .24);
+    background: rgba(255, 255, 255, .9);
+    box-shadow: 0 8px 20px rgba(16, 50, 79, .05);
+  }
+
+  .production-capacity-table {
+    width: 100%;
+    min-width: 0;
+    font-size: 14px;
+  }
+
+  .production-capacity-table thead th {
+    height: 60px;
+    padding: 10px 8px;
+    line-height: 1.35;
+  }
+
+  .production-capacity-table thead {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .production-capacity-table tbody {
+    display: table-row-group;
+  }
+
+  .production-capacity-table tbody tr {
+    display: table-row;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .production-capacity-table tbody th,
+  .production-capacity-table tbody td {
+    display: table-cell;
+    padding: 11px 8px;
+    border: 1px solid rgba(22, 135, 217, .18);
+    text-align: left;
+    line-height: 1.5;
+  }
+
+  .production-capacity-table tbody td:nth-child(3),
+  .production-capacity-table tbody td:nth-child(4) {
+    display: table-cell;
+    white-space: nowrap;
+  }
+
+  .production-capacity-table tbody td:nth-child(3)::before,
+  .production-capacity-table tbody td:nth-child(4)::before {
+    content: none;
+  }
+
+  .production-capacity-note {
+    margin-top: 18px;
+    font-size: 13px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
 </style>

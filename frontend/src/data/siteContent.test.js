@@ -37,6 +37,7 @@ describe('site content data', () => {
   it('exposes replaceable content without unverified numeric claims', () => {
     assert.ok(newsItems.length > 0 && honorItems.length > 0)
     assert.ok(companyProfile.name && companyProfile.englishName && companyProfile.intro)
+    assert.equal(companyProfile.email, '1084697549@qq.com')
     assert.ok(Array.isArray(companyProfile.highlights) && companyProfile.highlights.length > 0)
     assert.equal(Object.hasOwn(companyProfile, 'foundedYear'), false)
     assert.equal(Object.hasOwn(companyProfile, 'stats'), false)

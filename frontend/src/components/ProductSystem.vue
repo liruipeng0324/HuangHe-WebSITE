@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { applicationScenarios, productCatalog } from '../data/siteContent.js'
+import { useSiteContent } from '../composables/useSiteContent.js'
 
 const props = defineProps({
   selectedScenario: {
@@ -11,58 +11,97 @@ const props = defineProps({
 
 const emit = defineEmits(['open-inquiry', 'select-scenario'])
 
-const categories = [
-  {
-    key: 'power',
-    title: '35kV及以下塑料绝缘电力电缆',
-    label: '电力电缆',
-    note: '主干供电',
-    productKeys: ['10kv-power-cable', '35kv-power-cable', 'low-voltage-power-cable'],
-  },
-  {
-    key: 'building',
-    title: '建筑配电与末端布线',
-    label: '建筑配电',
-    note: '楼宇系统',
-    productKeys: ['low-voltage-power-cable', 'building-wire', 'branch-cable'],
-  },
-  {
-    key: 'control',
-    title: '工业控制与自动化连接',
-    label: '工业控制',
-    note: '自动化场景',
-    productKeys: ['control-cable', 'low-voltage-power-cable'],
-  },
-  {
-    key: 'overhead',
-    title: '10kV及1KV架空导线',
-    label: '架空导线',
-    note: '户外线路',
-    productKeys: ['overhead-insulated-conductor', 'aluminum-stranded-conductor'],
-  },
-  {
-    key: 'mineral',
-    title: '矿物质绝缘电缆',
-    label: '矿物绝缘',
-    note: '耐火与特种',
-    productKeys: ['mineral-insulated-cable'],
-  },
-  {
-    key: 'pv',
-    title: '光伏电缆',
-    label: '光伏电缆',
-    note: '新能源应用',
-    productKeys: [],
-    fallbackProduct: {
-      key: 'photovoltaic-cable',
-      title: '光伏电缆',
-      voltage: '光伏系统专用',
-      image: '/cable-assets/products/光伏电缆PV1-F.png?v=20260810-3',
-      tags: ['新能源应用', '直流侧连接', '耐候运行'],
-      featureList: ['适用于光伏组件与逆变器之间的直流连接', '兼顾户外耐候、耐紫外与长期运行稳定性'],
-    },
-  },
-]
+const siteContent = useSiteContent()
+const DEFAULT_PRODUCT_PRESENTATION = Object.freeze({
+  title: '未命名产品',
+  voltage: '规格待补充',
+  image: '/cable-assets/hero-product-blue.png',
+  tags: [],
+  featureList: [],
+})
+const DEFAULT_CATEGORY_PRESENTATION = Object.freeze({
+  title: '产品系列',
+  label: '产品系列',
+  note: '产品目录',
+  productKeys: [],
+})
+const DEFAULT_SCENARIO_PRESENTATION = Object.freeze({
+  title: '应用场景',
+  icon: '•',
+})
+const EMPTY_SCENARIO = Object.freeze({ key: '', ...DEFAULT_SCENARIO_PRESENTATION })
+const EMPTY_CATEGORY = Object.freeze({ key: '', ...DEFAULT_CATEGORY_PRESENTATION })
+
+function textOrFallback(value, fallback) {
+  return typeof value === 'string' && value.trim() ? value : fallback
+}
+
+function adaptProduct(product) {
+  const record = product && typeof product === 'object' ? product : {}
+  const key = textOrFallback(record.key, '')
+  if (!key) return null
+
+  return {
+    ...record,
+    key,
+    title: textOrFallback(record.title, DEFAULT_PRODUCT_PRESENTATION.title),
+    voltage: textOrFallback(record.voltage, DEFAULT_PRODUCT_PRESENTATION.voltage),
+    image: textOrFallback(record.image, DEFAULT_PRODUCT_PRESENTATION.image),
+    tags: Array.isArray(product?.tags)
+      ? product.tags.filter((tag) => typeof tag === 'string' && tag.trim())
+      : DEFAULT_PRODUCT_PRESENTATION.tags,
+    featureList: Array.isArray(product?.featureList)
+      ? product.featureList.filter((feature) => typeof feature === 'string' && feature.trim())
+      : DEFAULT_PRODUCT_PRESENTATION.featureList,
+  }
+}
+
+function adaptScenario(scenario) {
+  const record = scenario && typeof scenario === 'object' ? scenario : {}
+  const key = textOrFallback(record.key, '')
+  if (!key) return null
+
+  return {
+    ...record,
+    key,
+    title: textOrFallback(record.title, DEFAULT_SCENARIO_PRESENTATION.title),
+    icon: textOrFallback(record.icon, DEFAULT_SCENARIO_PRESENTATION.icon),
+  }
+}
+
+function adaptCategory(category) {
+  const record = category && typeof category === 'object' ? category : {}
+  const key = textOrFallback(record.key, '')
+  if (!key) return null
+
+  return {
+    ...record,
+    key,
+    title: textOrFallback(record.title, DEFAULT_CATEGORY_PRESENTATION.title),
+    label: textOrFallback(record.label, DEFAULT_CATEGORY_PRESENTATION.label),
+    note: textOrFallback(record.note, DEFAULT_CATEGORY_PRESENTATION.note),
+    productKeys: Array.isArray(record.productKeys)
+      ? record.productKeys.filter((productKey) => typeof productKey === 'string' && productKey.trim())
+      : DEFAULT_CATEGORY_PRESENTATION.productKeys,
+  }
+}
+
+const productCatalog = computed(() => (
+  Array.isArray(siteContent.content.productCatalog)
+    ? siteContent.content.productCatalog.map(adaptProduct).filter(Boolean)
+    : []
+))
+const applicationScenarios = computed(() => (
+  Array.isArray(siteContent.content.applicationScenarios)
+    ? siteContent.content.applicationScenarios.map(adaptScenario).filter(Boolean)
+    : []
+))
+const productCategories = computed(() => (
+  Array.isArray(siteContent.content.productCategories)
+    ? siteContent.content.productCategories.map(adaptCategory).filter(Boolean)
+    : []
+))
+const contentCollections = { applicationScenarios, productCatalog, productCategories }
 
 const scenarioCategoryMap = {
   'power-transmission-projects': 'power',
@@ -75,12 +114,10 @@ const scenarioCategoryMap = {
 
 const activeCategory = ref(scenarioCategoryMap[props.selectedScenario] || 'power')
 
-const currentScenario = computed(() => applicationScenarios.find((item) => item.key === props.selectedScenario) || applicationScenarios[0])
-const currentCategory = computed(() => categories.find((item) => item.key === activeCategory.value) || categories[0])
+const currentScenario = computed(() => contentCollections.applicationScenarios.value.find((item) => item.key === props.selectedScenario) || contentCollections.applicationScenarios.value[0] || EMPTY_SCENARIO)
+const currentCategory = computed(() => contentCollections.productCategories.value.find((item) => item.key === activeCategory.value) || contentCollections.productCategories.value[0] || EMPTY_CATEGORY)
 const visibleProducts = computed(() => {
-  const products = productCatalog.filter((item) => currentCategory.value.productKeys.includes(item.key))
-  if (products.length > 0) return products
-  return currentCategory.value.fallbackProduct ? [currentCategory.value.fallbackProduct] : []
+  return contentCollections.productCatalog.value.filter((item) => currentCategory.value.productKeys.includes(item.key))
 })
 const pageSize = 3
 const catalogPage = ref(0)
