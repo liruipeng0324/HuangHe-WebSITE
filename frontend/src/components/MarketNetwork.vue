@@ -82,12 +82,18 @@ onMounted(async () => {
   }
   ctx = createGsapContext(root.value, () => {
     entryTimeline = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } })
-      .fromTo('.market-network-heading, .market-page-network-heading', { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.32 })
-      .fromTo('.market-node--hq', { autoAlpha: 0, scale: 0.65 }, { autoAlpha: 1, scale: 1, duration: 0.22 }, '-=0.25')
-      .fromTo('.market-node--domestic', { autoAlpha: 0, scale: 0.72 }, { autoAlpha: 1, scale: 1, duration: 0.22, stagger: 0.03 }, '-=0.1')
-      .fromTo('.market-node--overseas', { autoAlpha: 0, scale: 0.72 }, { autoAlpha: 1, scale: 1, duration: 0.2, stagger: 0.03 }, '-=0.12')
-      .fromTo('.market-fact, .market-page-service-row', { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.24, stagger: 0.03 }, '-=0.16')
-      .fromTo('.market-actions, .market-page-contact', { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.25 }, '-=0.1')
+    const addFromTo = (selector, from, to, position) => {
+      const targets = gsap.utils.toArray(selector, root.value)
+      if (!targets.length) return
+      entryTimeline.fromTo(targets, from, to, position)
+    }
+
+    addFromTo('.market-network-heading, .market-page-network-heading', { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.32 })
+    addFromTo('.market-node--hq', { autoAlpha: 0, scale: 0.65 }, { autoAlpha: 1, scale: 1, duration: 0.22 }, '-=0.25')
+    addFromTo('.market-node--domestic', { autoAlpha: 0, scale: 0.72 }, { autoAlpha: 1, scale: 1, duration: 0.22, stagger: 0.03 }, '-=0.1')
+    addFromTo('.market-node--overseas', { autoAlpha: 0, scale: 0.72 }, { autoAlpha: 1, scale: 1, duration: 0.2, stagger: 0.03 }, '-=0.12')
+    addFromTo('.market-fact, .market-page-service-row', { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.24, stagger: 0.03 }, '-=0.16')
+    addFromTo('.market-actions, .market-page-contact', { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.25 }, '-=0.1')
   })
   observer = new IntersectionObserver((entries) => {
     const entry = entries.find((item) => item.target === root.value)

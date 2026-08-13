@@ -885,6 +885,12 @@ function changeCatalogPage(direction) {
   }
 }
 
+@media (max-width: 900px) {
+  .product-catalog-action {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 680px) {
   .product-scenario-nav {
     display: flex;

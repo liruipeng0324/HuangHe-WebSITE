@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.utils.html import format_html
 
-from .cms_permissions import allowed_status_choices, can_publish
+from .cms_permissions import allowed_status_choices, can_publish, has_model_permission
 from .models import (
     ApplicationScenario,
     CategoryProduct,
@@ -98,48 +98,59 @@ class CmsAdminMixin:
 
 
 class InlineManagedAdminMixin:
-    """Prevent direct writes to CMS records edited through parent inlines."""
+    """Manage relationship records through parent inlines."""
 
     @staticmethod
     def _is_superuser(request):
         return bool(getattr(getattr(request, 'user', None), 'is_superuser', False))
 
-    def has_add_permission(self, request):
-        return self._is_superuser(request)
+    def get_model_perms(self, request):
+        return {}
+
+    def _has_parent_permission(self, request, action):
+        if self._is_superuser(request):
+            return True
+        parent_model = getattr(self, 'parent_model', None)
+        if parent_model is None:
+            return False
+        return has_model_permission(request.user, parent_model, action)
+
+    def has_add_permission(self, request, obj=None):
+        return self._has_parent_permission(request, 'add')
 
     def has_change_permission(self, request, obj=None):
-        return self._is_superuser(request)
+        return self._has_parent_permission(request, 'change')
 
     def has_delete_permission(self, request, obj=None):
-        return self._is_superuser(request)
+        return self._has_parent_permission(request, 'delete')
 
 
-class CompanyHighlightInline(admin.TabularInline):
+class CompanyHighlightInline(InlineManagedAdminMixin, admin.TabularInline):
     model = CompanyHighlight
     extra = 0
     ordering = ('sort_order', 'pk')
 
 
-class ProductTagInline(admin.TabularInline):
+class ProductTagInline(InlineManagedAdminMixin, admin.TabularInline):
     model = ProductTag
     extra = 0
     ordering = ('sort_order', 'pk')
 
 
-class ProductFeatureInline(admin.TabularInline):
+class ProductFeatureInline(InlineManagedAdminMixin, admin.TabularInline):
     model = ProductFeature
     extra = 0
     ordering = ('sort_order', 'pk')
 
 
-class ScenarioProductInline(admin.TabularInline):
+class ScenarioProductInline(InlineManagedAdminMixin, admin.TabularInline):
     model = ScenarioProduct
     extra = 0
     ordering = ('sort_order', 'pk')
     autocomplete_fields = ('scenario',)
 
 
-class CategoryProductInline(admin.TabularInline):
+class CategoryProductInline(InlineManagedAdminMixin, admin.TabularInline):
     model = CategoryProduct
     extra = 0
     ordering = ('sort_order', 'pk')
@@ -164,7 +175,7 @@ class NewsAdmin(CmsAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(CompanyProfile)
-class CompanyProfileAdmin(InlineManagedAdminMixin, CmsAdminMixin, admin.ModelAdmin):
+class CompanyProfileAdmin(CmsAdminMixin, admin.ModelAdmin):
     list_display = ('key', 'name', 'hotline', 'email', 'updated_at')
     list_filter = ('updated_at',)
     search_fields = ('key', 'name', 'english_name', 'address', 'hotline', 'email')

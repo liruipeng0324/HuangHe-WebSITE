@@ -230,6 +230,7 @@ onBeforeUnmount(() => {
       aria-controls="site-navigation"
       :aria-label="menuOpen ? '关闭主菜单' : '打开主菜单'"
       @click="toggleMenu"
+      @keydown.esc="closeMenu"
     >
       <i></i>
       <i></i>
@@ -244,7 +245,7 @@ onBeforeUnmount(() => {
           :aria-current="activeKey === item.key ? 'page' : undefined"
           :aria-haspopup="submenuKeys.has(item.key) ? 'true' : undefined"
           :aria-controls="submenuKeys.has(item.key) ? `submenu-${item.key}` : undefined"
-          :aria-expanded="submenuKeys.has(item.key) ? (menuOpen || focusedSubmenu === item.key) : undefined"
+          :aria-expanded="submenuKeys.has(item.key) ? (openMobileMenuKey === item.key || focusedSubmenu === item.key) : undefined"
         >
           {{ item.label }}
         </a>

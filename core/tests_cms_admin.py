@@ -44,6 +44,35 @@ CMS_MODELS = (
     ContactInquiry,
 )
 
+PRIMARY_MENU_MODELS = (
+    CompanyProfile,
+    Product,
+    ProductCategory,
+    ApplicationScenario,
+    Honor,
+    PageSection,
+    News,
+    ContactInquiry,
+)
+
+INLINE_ONLY_MODELS = (
+    ProductTag,
+    ProductFeature,
+    ScenarioProduct,
+    CategoryProduct,
+    CompanyHighlight,
+)
+
+INLINE_RELATIONSHIPS = (
+    (CompanyProfile, CompanyHighlight),
+    (Product, ProductTag),
+    (Product, ProductFeature),
+    (Product, ScenarioProduct),
+    (Product, CategoryProduct),
+    (ApplicationScenario, ScenarioProduct),
+    (ProductCategory, CategoryProduct),
+)
+
 PUBLISHABLE_MODELS = (
     ApplicationScenario,
     Product,
@@ -70,7 +99,10 @@ class StubUser:
 
     def has_perm(self, permission):
         self.requested_permissions.append(permission)
-        return permission in self.permissions
+        return self.is_superuser or permission in self.permissions
+
+    def has_module_perms(self, _app_label):
+        return self.is_superuser
 
 
 class CmsAdminTests(TestCase):
@@ -84,6 +116,92 @@ class CmsAdminTests(TestCase):
         model_admin = admin.site._registry.get(model)
         self.assertIsNotNone(model_admin, f'{model.__name__} must be registered in Django Admin')
         return model_admin
+
+    def admin_menu_models(self, user):
+        request = self.request_for(user)
+        return {
+            model['object_name']
+            for app in admin.site.get_app_list(request)
+            for model in app['models']
+        }
+
+    def inline_for(self, parent_model, child_model):
+        for inline_class in self.admin_for(parent_model).inlines:
+            if inline_class.model is child_model:
+                return inline_class(parent_model, admin.site)
+        self.fail(f'{child_model.__name__} must be an inline of {parent_model.__name__}')
+
+    def test_primary_content_models_are_visible_in_admin_menu(self):
+        menu_models = self.admin_menu_models(StubUser(is_superuser=True))
+
+        self.assertTrue({model.__name__ for model in PRIMARY_MENU_MODELS}.issubset(menu_models))
+
+    def test_inline_only_models_are_hidden_from_admin_menu_but_remain_registered(self):
+        request = self.request_for(StubUser(is_superuser=True))
+        menu_models = self.admin_menu_models(request.user)
+
+        for model in INLINE_ONLY_MODELS:
+            with self.subTest(model=model.__name__):
+                self.assertIn(model, admin.site._registry)
+                self.assertEqual(self.admin_for(model).get_model_perms(request), {})
+                self.assertNotIn(model.__name__, menu_models)
+
+    def test_inline_edit_permissions_follow_parent_model_permissions(self):
+        for parent_model, child_model in INLINE_RELATIONSHIPS:
+            permissions = {
+                f'core.{action}_{parent_model._meta.model_name}'
+                for action in ('add', 'change', 'delete')
+            }
+            request = self.request_for(StubUser(permissions))
+            inline = self.inline_for(parent_model, child_model)
+
+            with self.subTest(parent=parent_model.__name__, child=child_model.__name__):
+                self.assertTrue(inline.has_add_permission(request, None))
+                self.assertTrue(inline.has_change_permission(request))
+                self.assertTrue(inline.has_delete_permission(request))
+
+    def test_superuser_retains_all_inline_edit_permissions(self):
+        for parent_model, child_model in INLINE_RELATIONSHIPS:
+            request = self.request_for(StubUser(is_superuser=True))
+            inline = self.inline_for(parent_model, child_model)
+
+            with self.subTest(parent=parent_model.__name__, child=child_model.__name__):
+                self.assertTrue(inline.has_add_permission(request, None))
+                self.assertTrue(inline.has_change_permission(request))
+                self.assertTrue(inline.has_delete_permission(request))
+
+    def test_inline_edit_permissions_deny_read_only_and_unprivileged_users(self):
+        for parent_model, child_model in INLINE_RELATIONSHIPS:
+            permission_sets = (
+                set(),
+                {f'core.view_{parent_model._meta.model_name}'},
+            )
+            for permissions in permission_sets:
+                request = self.request_for(StubUser(permissions))
+                inline = self.inline_for(parent_model, child_model)
+
+                with self.subTest(
+                    parent=parent_model.__name__,
+                    child=child_model.__name__,
+                    permissions=permissions,
+                ):
+                    self.assertFalse(inline.has_add_permission(request, None))
+                    self.assertFalse(inline.has_change_permission(request))
+                    self.assertFalse(inline.has_delete_permission(request))
+
+    def test_related_admins_remain_non_writable_outside_parent_inlines(self):
+        parent_permissions = {
+            f'core.{action}_{Product._meta.model_name}'
+            for action in ('add', 'change', 'delete')
+        }
+        request = self.request_for(StubUser(parent_permissions))
+
+        for model in INLINE_ONLY_MODELS:
+            model_admin = self.admin_for(model)
+            with self.subTest(model=model.__name__):
+                self.assertFalse(model_admin.has_add_permission(request))
+                self.assertFalse(model_admin.has_change_permission(request))
+                self.assertFalse(model_admin.has_delete_permission(request))
 
     def test_all_concrete_cms_models_are_registered_with_admin_controls(self):
         for model in CMS_MODELS:

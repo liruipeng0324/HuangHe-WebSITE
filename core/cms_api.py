@@ -1,27 +1,8 @@
-from collections import defaultdict
-
 from django.db import DatabaseError
 from django.http import JsonResponse
-from django.db.models import Prefetch, prefetch_related_objects
 
-from .cms_images import resolve_content_image
-from .models import (
-    ApplicationScenario,
-    CategoryProduct,
-    CompanyHighlight,
-    CompanyProfile,
-    Honor,
-    PageSection,
-    Product,
-    ProductCategory,
-    ProductFeature,
-    ProductTag,
-    ScenarioProduct,
-)
-
-
-class RequiredContentMissing(Exception):
-    pass
+from .services.content_query import RequiredContentMissing, query_published_content
+from .services.image_url import resolve_image_url
 
 
 PAGE_KEYS = ('about', 'market', 'contact')
@@ -55,7 +36,7 @@ def _serialize_product(product, scenario_keys, category_keys):
         'voltage': product.voltage,
         'summary': product.summary,
         'specification': product.specification,
-        'image': resolve_content_image(product),
+        'image': resolve_image_url(product),
         'isFeatured': product.is_featured,
         'tags': [tag.label for tag in tags],
         'featureList': [feature.content for feature in features],
@@ -71,7 +52,7 @@ def _serialize_scenario(scenario, related_product_keys):
         'englishTitle': scenario.english_title,
         'description': scenario.description,
         'icon': scenario.icon,
-        'image': resolve_content_image(scenario),
+        'image': resolve_image_url(scenario),
         'relatedProductKeys': related_product_keys,
     }
 
@@ -93,7 +74,7 @@ def _serialize_honor(honor):
         'year': honor.year,
         'category': honor.category,
         'description': honor.description,
-        'image': resolve_content_image(honor),
+        'image': resolve_image_url(honor),
     }
 
 
@@ -103,7 +84,7 @@ def _serialize_page_section(section):
         'title': section.title,
         'subtitle': section.subtitle,
         'body': section.body,
-        'image': resolve_content_image(section),
+        'image': resolve_image_url(section),
     }
 
 
@@ -112,55 +93,17 @@ def _isoformat(value):
 
 
 def build_site_content_payload():
-    try:
-        company_profile = CompanyProfile.objects.get(key='main')
-        prefetch_related_objects(
-            [company_profile],
-            Prefetch(
-                'highlights',
-                queryset=CompanyHighlight.objects.filter(is_active=True).order_by('sort_order', 'pk'),
-                to_attr='active_highlights',
-            ),
-        )
-    except CompanyProfile.DoesNotExist as exc:
-        raise RequiredContentMissing from exc
-
-    products = list(
-        Product.objects.filter(status='published')
-        .prefetch_related(
-            Prefetch('tags', queryset=ProductTag.objects.order_by('sort_order', 'pk'), to_attr='ordered_tags'),
-            Prefetch('features', queryset=ProductFeature.objects.order_by('sort_order', 'pk'), to_attr='ordered_features'),
-        )
-        .order_by('sort_order', 'pk')
-    )
-    scenarios = list(ApplicationScenario.objects.filter(status='published').order_by('sort_order', 'pk'))
-    categories = list(ProductCategory.objects.filter(status='published').order_by('sort_order', 'pk'))
-    honors = list(Honor.objects.filter(status='published').order_by('sort_order', 'pk'))
-    sections = list(PageSection.objects.filter(status='published').order_by('sort_order', 'pk'))
-
-    product_ids = [product.pk for product in products]
-    scenario_ids = [scenario.pk for scenario in scenarios]
-    category_ids = [category.pk for category in categories]
-
-    scenario_product_keys = defaultdict(list)
-    product_scenario_keys = defaultdict(list)
-    scenario_links = ScenarioProduct.objects.filter(
-        scenario_id__in=scenario_ids,
-        product_id__in=product_ids,
-    ).select_related('scenario', 'product').order_by('sort_order', 'pk')
-    for link in scenario_links:
-        scenario_product_keys[link.scenario_id].append(link.product.key)
-        product_scenario_keys[link.product_id].append(link.scenario.key)
-
-    category_product_keys = defaultdict(list)
-    product_category_keys = defaultdict(list)
-    category_links = CategoryProduct.objects.filter(
-        category_id__in=category_ids,
-        product_id__in=product_ids,
-    ).select_related('category', 'product').order_by('sort_order', 'pk')
-    for link in category_links:
-        category_product_keys[link.category_id].append(link.product.key)
-        product_category_keys[link.product_id].append(link.category.key)
+    content = query_published_content()
+    company_profile = content.company_profile
+    products = content.products
+    scenarios = content.scenarios
+    categories = content.categories
+    honors = content.honors
+    sections = content.page_sections
+    scenario_product_keys = content.scenario_product_keys
+    product_scenario_keys = content.product_scenario_keys
+    category_product_keys = content.category_product_keys
+    product_category_keys = content.product_category_keys
 
     page_sections = {page_key: {} for page_key in PAGE_KEYS}
     for section in sections:
