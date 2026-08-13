@@ -30,10 +30,10 @@ describe('brand mark asset', () => {
     const theme = readFileSync(themePath, 'utf8')
     assert.match(style, /\.brand-mark\s*\{[^}]*aspect-ratio:\s*5\.17\s*\/\s*1/s)
     assert.match(style, /\.brand-mark img\s*\{[^}]*transform:\s*translateY\(-39%\)/s)
-    assert.match(style, /\.header-brand-mark\s*\{[^}]*width:\s*360px/s)
-    assert.match(style, /\.site-header--compact \.header-brand-mark\s*\{\s*width:\s*330px/s)
-    assert.match(style, /@media \(min-width: 901px\) and \(max-width: 1200px\)[\s\S]*?\.site-header \.header-brand-mark\s*\{\s*width:\s*360px/s)
-    assert.match(style, /@media \(min-width: 1201px\) and \(max-width: 1400px\)[\s\S]*?\.site-header \.header-brand-mark\s*\{\s*width:\s*360px/s)
+    assert.match(style, /\.header-brand-mark\s*\{[^}]*width:\s*300px/s)
+    assert.match(style, /\.site-header--compact \.header-brand-mark\s*\{\s*width:\s*270px/s)
+    assert.match(style, /@media \(min-width: 901px\) and \(max-width: 1200px\)[\s\S]*?\.site-header \.header-brand-mark\s*\{\s*width:\s*290px/s)
+    assert.match(style, /@media \(min-width: 1201px\) and \(max-width: 1400px\)[\s\S]*?\.site-header \.header-brand-mark\s*\{\s*width:\s*300px/s)
     assert.ok(
       (style.match(/width:\s*min\(360px,\s*calc\(100vw - 96px\)\)/g) || []).length >= 3,
       'all narrow-screen logo overrides must preserve the shared 360px target width',

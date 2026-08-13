@@ -1,29 +1,43 @@
 # Task 3 Report
 
-Status: DONE
+Status: DONE_WITH_CONCERNS
 
-Modified files:
+Checkout: `E:\Codex-Space\Web-Building-D`
 
-- `frontend/src/components/SiteHeader.vue`
-- `frontend/src/components/SiteFooter.vue`
-- `frontend/src/components/task3-static.test.js`
-- `frontend/src/style.css`
-- `frontend/src/theme.css`
-- `.superpowers/sdd/task-3-report.md`
+## Changed files
 
-Completed:
+- `core/views.py`
+- `core/cms_api.py`
+- `core/admin.py`
+- `core/tests_api_security.py`
 
-- Moved the shared shell colors onto Task 3 theme tokens in `theme.css`, including header, mobile menu, footer, CTA, and form-facing shell variables.
-- Updated the shared header and mobile menu to use a white background, deep blue text, and `rgb(51, 126, 204)` as the primary interaction color so legacy `#121717` header rules no longer win.
-- Kept the footer dark, but switched its shell styling to `--hh-*` tokens instead of legacy `--ink` / `--accent` colors.
-- Expanded `task3-static.test.js` to assert the shared shell theme-token usage and to verify `InternalPage.vue` references `SiteHeader`, `SiteFooter`, and `InquiryDrawer` together.
+No frontend files, settings, URLs, requirements, database, migrations, or unrelated user-owned files were modified for this task.
 
-Verification:
+## TDD evidence
 
-- `node --test frontend/src/components/task3-static.test.js` passed (5/5).
-- `npm.cmd --prefix frontend run build` passed.
-- Vite emitted a non-blocking large chunk warning.
+RED:
 
-Concerns:
+- `manage.py test core.tests_api_security` initially found 7 tests but produced 3 errors and 16 failures.
+- The errors reproduced `AttributeError` for JSON arrays, `null`, and strings.
+- The failures reproduced accepted invalid phone/type/length payloads and writable direct relation admin models.
 
-- Legacy dark tokens still exist in `frontend/src/style.css` for non-Task-3 page sections, but the shared shell no longer depends on them for header, footer, CTA, or drawer form colors.
+GREEN:
+
+- `.\.venv\Scripts\python.exe manage.py test core.tests_api_security`: 9/9 passed.
+- `.\.venv\Scripts\python.exe manage.py test core.tests_cms_api core.tests_api_security`: 20/20 passed.
+- `.\.venv\Scripts\python.exe manage.py test`: 78/78 passed.
+- `.\.venv\Scripts\python.exe manage.py check`: passed with no issues.
+
+## Implemented behavior
+
+- Contact submissions require JSON object payloads with string `name`, `phone`, and `message` fields.
+- Malformed JSON, invalid UTF-8, wrong types, missing fields, oversized fields, invalid phone values, non-JSON content types, and oversized request bodies return JSON 400 responses with both `detail` and legacy-compatible `message` fields.
+- Contact objects call `full_clean()` before saving.
+- News and CMS API method/404 errors now use JSON responses.
+- Direct admin writes for `CompanyProfile`, `CompanyHighlight`, `ProductTag`, `ProductFeature`, `ScenarioProduct`, and `CategoryProduct` are restricted to superusers; parent inline workflows remain registered.
+- CMS product tags/features and company highlights use prefetched querysets without changing the public JSON schema.
+- Existing news and site-content method/not-found errors remain JSON responses with a `detail` field.
+
+## Concern
+
+- The request-size guard is enforced both from `Content-Length` and from a bounded stream read when that header is absent; it is not a distributed rate limiter. A production edge or WAF rate limit should still be configured before public launch.

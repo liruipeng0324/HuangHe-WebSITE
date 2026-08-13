@@ -13,7 +13,7 @@ describe('global brand palette', () => {
     assert.match(theme, /--hh-brand-primary:\s*#0e61ac/i)
     assert.match(theme, /--hh-brand-deep:\s*#073b6d/i)
     assert.match(theme, /--hh-brand-soft:\s*#faf2e0/i)
-    assert.match(theme, /--hh-surface-soft:\s*var\(--hh-brand-soft\)/)
+    assert.match(theme, /--hh-surface-soft:\s*#f4f8ff/i)
     assert.match(theme, /--hh-shell-accent:\s*var\(--hh-brand-primary\)/)
   })
 

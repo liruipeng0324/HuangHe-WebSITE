@@ -104,4 +104,24 @@ describe('about navigation submenu', () => {
     assert.match(style, /\.site-header--compact \.nav-submenu\s*\{\s*top:\s*75px;/)
     assert.match(desktopNavigationLayer, /\.site-header--page-hero:not\(:hover\):not\(:focus-within\):not\(\.site-header--compact\).*\.header-brand-mark img[\s\S]*?filter:\s*brightness\(0\) invert\(1\)/)
   })
+
+  it('keeps the mobile brand area readable over homepage hero media', () => {
+    const mobileBrandLayer = cssBlockAfter('/* Mobile header brand lockup: match the desktop white navigation surface. */')
+
+    assert.match(mobileBrandLayer, /@media \(max-width: 900px\)/)
+    assert.match(mobileBrandLayer, /\.site-header--hero\s*\{[\s\S]*?background:\s*rgba\(255, 255, 255, 0\.98\)/)
+    assert.match(mobileBrandLayer, /\.site-header--hero[^}]*\.header-brand-mark img[\s\S]*?filter:\s*none\s*!important/)
+    assert.match(mobileBrandLayer, /\.site-header--hero[^}]*\.menu-button[\s\S]*?color:\s*var\(--hh-blue-500\)/)
+    assert.match(mobileBrandLayer, /\.site-header \.header-brand-mark\s*\{[\s\S]*?width:\s*clamp\(220px, 64vw, 270px\)/)
+  })
+
+  it('animates the mobile drawer and respects reduced motion', () => {
+    const motionLayer = style.slice(style.indexOf('/* Mobile navigation motion: reveal the drawer and its actions as one sequence. */'))
+
+    assert.match(component, /:class="\{ open: menuOpen \}"/)
+    assert.match(motionLayer, /\.site-header nav\s*\{[\s\S]*?visibility:\s*hidden;[\s\S]*?pointer-events:\s*none;[\s\S]*?transition:/)
+    assert.match(motionLayer, /\.site-header nav\.open\s*\{[\s\S]*?visibility:\s*visible;[\s\S]*?pointer-events:\s*auto;[\s\S]*?opacity:\s*1;/)
+    assert.match(motionLayer, /nav\.open > \.nav-item:nth-child\(1\)[^}]*transition-delay:\s*40ms/)
+    assert.match(motionLayer, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?transition:\s*none !important/)
+  })
 })

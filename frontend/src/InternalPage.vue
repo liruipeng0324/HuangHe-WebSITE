@@ -170,7 +170,7 @@ const pageData = {
     methods: [
       { label: '联系电话', englishLabel: 'PHONE', values: ['027-85858233', '13971119265'], href: 'tel:02785858233', icon: '☎' },
       { label: '公司地址', englishLabel: 'ADDRESS', value: '武汉市东西湖区将军四路22号', href: 'https://ditu.amap.com/search?query=%E6%AD%A6%E6%B1%89%E5%B8%82%E4%B8%9C%E8%A5%BF%E6%B9%96%E5%8C%BA%E5%B0%86%E5%86%9B%E5%9B%9B%E8%B7%AF22%E5%8F%B7', icon: '⌖' },
-      { label: '电子邮箱', englishLabel: 'EMAIL', value: '', href: '', icon: '✉' },
+      { label: '电子邮箱', englishLabel: 'EMAIL', value: '1084697549@qq.com', href: '', icon: '✉' },
     ],
     mapEmbedUrl: 'https://ditu.amap.com/search?query=%E6%AD%A6%E6%B1%89%E5%B8%82%E4%B8%9C%E8%A5%BF%E6%B9%96%E5%8C%BA%E5%B0%86%E5%86%9B%E5%9B%9B%E8%B7%AF22%E5%8F%B7',
   },
@@ -552,7 +552,7 @@ onBeforeUnmount(() => {
               <p class="kicker">WORKSHOP MATERIAL</p>
               <h2>车间素材预览</h2>
               <div class="internal-gallery">
-                <img v-for="image in page.gallery" :key="image" :src="image" alt="" />
+                <img v-for="image in page.gallery" :key="image" :src="image" alt="" loading="lazy" decoding="async" />
               </div>
             </section>
           </div>

@@ -161,8 +161,9 @@ onBeforeUnmount(() => {
             :class="{ active: currentSlide === index }"
             :src="heroAssetOverrides[slide.key] || slide.image"
             :alt="`${slide.label}背景`"
+            :loading="currentSlide === index ? 'eager' : 'lazy'"
             decoding="async"
-            :fetchpriority="index === 0 ? 'high' : 'low'"
+            :fetchpriority="currentSlide === index ? 'high' : 'low'"
           />
           <div class="hero-wash"></div>
         </div>

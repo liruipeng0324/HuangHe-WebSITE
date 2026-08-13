@@ -62,7 +62,7 @@ describe('task 6 internal page rebuild', () => {
     assert.match(internalSource, /contact-message-form/)
     assert.match(internalSource, /v-model="quickInquiry\.company"/)
     assert.match(internalSource, /values: \['027-85858233', '13971119265'\]/)
-    assert.match(internalSource, /447635421@qq\.com/)
+    assert.match(internalSource, /1084697549@qq\.com/)
     assert.match(internalSource, /武汉市东西湖区将军四路22号/)
     assert.match(contactStyleSource, /contact-methods-grid/)
     assert.match(contactStyleSource, /contact-embedded-map/)

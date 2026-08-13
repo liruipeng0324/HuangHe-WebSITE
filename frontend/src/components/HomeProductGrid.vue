@@ -62,7 +62,7 @@ onBeforeUnmount(() => {
     <p class="home-product-intro">覆盖输配电、建筑配电与工业控制场景</p>
     <div class="home-product-grid">
       <article v-for="[title, image, use] in products" :key="title" class="home-product-card" :class="{ 'home-product-card--photovoltaic': image.startsWith('光伏电缆PV1-F.png') }">
-        <img :src="`/cable-assets/products/${image}`" :alt="title" />
+        <img :src="`/cable-assets/products/${image}`" :alt="title" loading="lazy" decoding="async" />
         <div class="home-product-card-copy">
           <div class="home-product-card-copy-content">
             <small>{{ use }}</small>

@@ -14,7 +14,6 @@ const props = defineProps({
 const emit = defineEmits(['update:show'])
 
 const formValue = reactive({
-  name: '',
   phone: '',
   company: '',
   message: '',
@@ -44,7 +43,6 @@ function updateVisible(value) {
 }
 
 function resetForm() {
-  formValue.name = ''
   formValue.phone = ''
   formValue.company = ''
   formValue.message = ''
@@ -62,7 +60,10 @@ async function submitInquiry() {
         ...csrfHeaders(),
       },
       credentials: 'same-origin',
-      body: JSON.stringify(formValue),
+      body: JSON.stringify({
+        ...formValue,
+        name: formValue.company || '网站访客',
+      }),
     })
 
     let result = null
@@ -107,11 +108,6 @@ async function submitInquiry() {
     </div>
 
     <form class="inquiry-form" @submit.prevent="submitInquiry">
-      <label>
-        姓名
-        <input v-model="formValue.name" type="text" placeholder="请输入姓名" />
-      </label>
-
       <label>
         联系电话
         <input v-model="formValue.phone" type="text" placeholder="请输入联系电话" />

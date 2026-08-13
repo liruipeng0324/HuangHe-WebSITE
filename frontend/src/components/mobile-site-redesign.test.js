@@ -204,6 +204,69 @@ describe('mobile site redesign', () => {
     assert.match(css, /\.contact-message-layout\s*\{[\s\S]*grid-template-columns:\s*1fr/)
   })
 
+  it('recreates both honors galleries as three-item mobile exhibition stages', () => {
+    const css = mobileRedesignSource()
+    assert.match(css, /honors-gallery mobile exhibition stage/)
+    assert.match(css, /\.honors-page \.honors-stage-item[\s\S]*position:\s*absolute\s*!important/)
+    assert.match(css, /\.honors-page \.honors-stage-item\.is-active\s*\{[\s\S]*z-index:\s*3/)
+    assert.match(css, /\.honors-page \.honors-stage-item\.is-prev[\s\S]*z-index:\s*2/)
+    assert.match(css, /\.honors-page \.honors-stage-item\.is-next[\s\S]*z-index:\s*2/)
+    assert.match(css, /\.honors-page \.honors-stage-arrow\s*\{[\s\S]*display:\s*grid\s*!important/)
+  })
+
+  it('keeps the PC exhibition animation state machine active on mobile', () => {
+    const css = mobileRedesignSource()
+    assert.match(honorsSource, /function stageDistance\(stage\)/)
+    assert.match(honorsSource, /stageDistance\(carouselStage\.value\)/)
+    assert.match(honorsSource, /stageDistance\(technologyStage\.value\)/)
+    assert.doesNotMatch(honorsSource, /if \(mobileGalleryMode\.value\) \{[\s\S]*clearProps: 'transform,opacity,visibility,zIndex,pointerEvents'[\s\S]*return/)
+    assert.match(css, /\.honors-page \.honors-stage-item[\s\S]*position:\s*absolute\s*!important/)
+  })
+
+  it('matches mobile honor frames to each certificate image ratio', () => {
+    const css = mobileRedesignSource()
+    assert.match(css, /\.honors-page \.honors-stage-item \.honors-stage-frame[\s\S]*aspect-ratio:\s*var\(--honor-ratio\)/)
+    assert.match(css, /\.honors-page \.honors-stage-item \.honors-stage-frame[\s\S]*padding:\s*4px/)
+    assert.match(css, /\.honors-page \.honors-stage-item\.is-active \.honors-stage-frame[\s\S]*calc\(340px \* var\(--honor-ratio\)\)/)
+  })
+
+  it('does not animate hidden mobile exhibition items', () => {
+    assert.match(honorsSource, /if \(stagePosition\(index\) === 'hidden'\) \{[\s\S]*gsap\.set\(item, target\)/)
+    assert.match(honorsSource, /if \(technologyStagePosition\(index\) === 'hidden'\) \{[\s\S]*gsap\.set\(item, target\)/)
+  })
+
+  it('keeps hidden mobile exhibition images unloaded and limits promoted layers', () => {
+    const css = mobileRedesignSource()
+    assert.match(honorsSource, /v-if="stagePosition\(index\) !== 'hidden'"\s*:/)
+    assert.match(honorsSource, /v-if="technologyStagePosition\(index\) !== 'hidden'"\s*:/)
+    assert.match(css, /\.honors-page \.honors-stage-item\s*\{[\s\S]*will-change:\s*auto/)
+    assert.match(css, /\.honors-page \.honors-stage-item\.is-active,[\s\S]*will-change:\s*transform, opacity/)
+  })
+
+  it('adds guarded autoplay controls for the honors exhibitions', () => {
+    assert.match(honorsSource, /const HONORS_AUTOPLAY_DELAY = 4500/)
+    assert.match(honorsSource, /setTimeout\(advance, remaining\)/)
+    assert.match(honorsSource, /function restartAutoplay\(type\)/)
+    assert.match(honorsSource, /if \(type === 'honors'\) return honorStageVisible\.value && !honorAutoplayPaused\.value/)
+    assert.match(honorsSource, /return technologyStageVisible\.value && !technologyAutoplayPaused\.value/)
+    assert.match(honorsSource, /IntersectionObserver/)
+    assert.match(honorsSource, /clearTimeout\(honorAutoplayTimer\)/)
+    assert.match(honorsSource, /@pointerenter="pauseAutoplay\('honors'\)"/)
+    assert.match(honorsSource, /@pointerleave="resumeAutoplay\('honors'\)"/)
+  })
+
+  it('renders autoplay progress indicators tied to each exhibition timer', () => {
+    assert.match(honorsSource, /honorAutoplayProgress/)
+    assert.match(honorsSource, /technologyAutoplayProgress/)
+    assert.match(honorsSource, /honors-autoplay-progress/)
+    assert.match(honorsSource, /'--honors-autoplay-progress': honorAutoplayProgress/)
+    assert.match(honorsSource, /'--honors-autoplay-progress': technologyAutoplayProgress/)
+    assert.match(honorsSource, /\.honors-autoplay-progress-bar[\s\S]*transform:\s*scaleX\(var\(--honors-autoplay-progress, 0\)\)/)
+    assert.match(honorsSource, /\.honors-autoplay-progress\.is-paused \.honors-autoplay-progress-bar[\s\S]*opacity:\s*\.82/)
+    assert.match(honorsSource, /@media \(max-width: 900px\)[\s\S]*\.honors-autoplay-progress \{\s*display: block/)
+    assert.doesNotMatch(honorsSource, /@media \(max-width: 900px\)[\s\S]*\.honors-autoplay-progress \{\s*display: none/)
+  })
+
   it('wins over legacy component rules for product navigation, honors, contact, and page heroes', () => {
     const css = mobileRedesignSource()
     assert.match(css, /\.internal-page--products \.product-scenario-nav\s*\{[\s\S]*display:\s*grid[\s\S]*overflow:\s*visible/)
@@ -212,7 +275,7 @@ describe('mobile site redesign', () => {
     assert.match(honorsSource, /const mobileGalleryMode = ref/)
     assert.match(honorsSource, /:inert="!mobileGalleryMode && stagePosition\(index\) !== 'active' \|\| undefined"/)
     assert.match(contactSource, /\/\* Mobile contact override: keep this after legacy contact rules\. \*\/[\s\S]*@media \(max-width:\s*900px\)[\s\S]*grid-template-columns:\s*1fr\s*!important/)
-    assert.match(themeSource, /@media \(max-width:\s*900px\)[\s\S]*--hh-mobile-header-height:\s*calc\(68px \+ env\(safe-area-inset-top, 0px\)\)/)
+    assert.match(themeSource, /@media \(max-width:\s*900px\)[\s\S]*--hh-mobile-header-height:\s*calc\(76px \+ env\(safe-area-inset-top, 0px\)\)/)
   })
 
   it('neutralizes scoped component overflow rules that hide mobile content', () => {

@@ -43,6 +43,23 @@ describe('news API integration and detail page', () => {
     assert.equal(existsSync(path.join(newsRoot, 'NewsDetail.vue')), true)
   })
 
+  it('separates the first confirmed story from the compact mobile timeline', () => {
+    assert.match(centerSource, /featuredItem/)
+    assert.match(centerSource, /latestItems/)
+    assert.match(centerSource, /news-archive-featured/)
+    assert.match(centerSource, /news-archive-timeline/)
+    assert.match(centerSource, /查看详情 <span aria-hidden="true">→<\/span>/)
+    assert.doesNotMatch(centerSource, /查看详情入口/)
+  })
+
+  it('provides a compact mobile date without losing the accessible full date', () => {
+    assert.match(centerSource, /formatShortNewsDate/)
+    assert.match(centerSource, /news-archive-date-long/)
+    assert.match(centerSource, /news-archive-date-short/)
+    assert.match(styleSource, /news-archive-date-short\s*\{[\s\S]*display:\s*none/)
+    assert.match(styleSource, /news-archive-date-long\s*\{[\s\S]*display:\s*none/)
+  })
+
   it('keeps the static item compatible with the backend news contract', () => {
     const fallbackItem = newsItems[0]
     assert.ok(fallbackItem)

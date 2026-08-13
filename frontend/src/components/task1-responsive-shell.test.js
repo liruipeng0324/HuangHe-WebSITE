@@ -86,7 +86,7 @@ describe('task 1 shared responsive shell', () => {
   it('uses one contained mobile header layout with always-visible touch submenus', () => {
     const headerSource = read('SiteHeader.vue')
     const mobileHeaderBlocks = extractMediaBlocks(styleSource, 'max-width: 900px')
-      .filter((block) => block.includes('.site-header nav'))
+      .filter((block) => block.includes('.site-header > nav.open'))
     const narrowHeaderBlocks = extractMediaBlocks(styleSource, 'max-width: 700px')
       .filter((block) => /\.site-header|\.menu-button|\.nav-submenu/.test(block))
 
@@ -95,26 +95,26 @@ describe('task 1 shared responsive shell', () => {
 
     const mobileHeader = mobileHeaderBlocks[0]
     const headerRule = getRule(mobileHeader, '.site-header')
-    const navRule = getRule(mobileHeader, '.site-header nav')
-    const openNavRule = getRule(mobileHeader, '.site-header nav.open')
-    const submenuRule = getRule(mobileHeader, '.site-header nav .nav-submenu')
+    const navRule = getRule(mobileHeader, '.site-header > nav')
+    const openNavRule = getRule(mobileHeader, '.site-header > nav.open')
+    const submenuRule = getRule(styleSource, '.site-header nav .nav-submenu')
 
     assert.equal(declarationValue(headerRule, 'height'), 'var(--hh-mobile-header-height)')
     assert.equal(declarationValue(headerRule, 'min-height'), 'var(--hh-mobile-header-height)')
     assert.equal(declarationValue(headerRule, 'padding'), '0 16px')
-    assert.equal(declarationValue(getRule(mobileHeader, '.site-header .header-brand-mark'), 'width'), 'min(250px, 52vw)')
-    assert.equal(declarationValue(navRule, 'position'), 'absolute')
+    assert.equal(declarationValue(getRule(mobileHeader, '.site-header .header-brand-mark'), 'width'), 'min(360px, calc(100vw - 96px))')
+    assert.equal(declarationValue(navRule, 'position'), 'fixed')
     assert.equal(declarationValue(navRule, 'left'), '0')
     assert.equal(declarationValue(navRule, 'right'), '0')
-    assert.equal(declarationValue(navRule, 'top'), '100%')
-    assert.equal(declarationValue(navRule, 'max-height'), 'calc(100dvh - var(--hh-mobile-header-height))')
-    assert.equal(declarationValue(openNavRule, 'display'), 'flex')
+    assert.equal(declarationValue(navRule, 'top'), 'var(--hh-mobile-header-height)')
+    assert.equal(declarationValue(navRule, 'max-height'), 'calc(100svh - var(--hh-mobile-header-height))')
+    assert.equal(declarationValue(openNavRule, 'visibility'), 'visible')
     assert.equal(declarationValue(submenuRule, 'position'), 'static')
     assert.equal(declarationValue(submenuRule, 'display'), 'grid')
     assert.equal(declarationValue(submenuRule, 'visibility'), 'visible')
     assert.equal(declarationValue(submenuRule, 'opacity'), '1')
     assert.equal(declarationValue(submenuRule, 'transform'), 'none')
-    assert.doesNotMatch(submenuRule, /display\s*:\s*none/)
+    assert.match(styleSource, /\.site-header > nav \.nav-submenu\.is-mobile-collapsed\s*\{[^}]*display:\s*none/s)
     assert.doesNotMatch(mobileHeader, /nav-item--has-submenu:(?:hover|focus-within)/)
     assert.match(navRule, /overflow-y\s*:\s*auto/)
     assert.match(headerSource, /:aria-current="activeKey === item\.key \? 'page' : undefined"/)
@@ -155,7 +155,7 @@ describe('task 1 shared responsive shell', () => {
 
     assert.equal(declarationValue(footerAt900, 'grid-template-columns'), 'repeat(3, minmax(0, 1fr))')
     assert.equal(declarationValue(footerAt480, 'grid-template-columns'), 'repeat(2, minmax(0, 1fr))')
-    assert.equal(declarationValue(footerAt360, 'grid-template-columns'), '1fr')
+    assert.equal(declarationValue(footerAt360, 'grid-template-columns'), 'repeat(2, minmax(0, 1fr))')
     assert.doesNotMatch(styleSource, /\.footer[^{}]*\{[^}]*overflow-x\s*:\s*hidden/s)
   })
 
@@ -184,7 +184,7 @@ describe('task 1 shared responsive shell', () => {
     const navCtaRule = getRule(narrowDesktop, '.site-header .nav-cta')
 
     assert.equal(declarationValue(headerRule, 'padding'), '0 32px')
-    assert.equal(declarationValue(logoRule, 'width'), '300px')
+    assert.equal(declarationValue(logoRule, 'width'), '290px')
     assert.equal(declarationValue(navRule, 'gap'), 'clamp(4px, 0.6vw, 8px)')
     assert.equal(declarationValue(navRule, 'font-size'), '14px')
     assert.equal(declarationValue(navLinkRule, 'padding'), '10px clamp(4px, 0.55vw, 7px)')
@@ -235,10 +235,10 @@ describe('task 1 iPhone 15 Pro mobile adaptation', () => {
       '.site-header > nav > a, .site-header > nav .nav-item > a, .site-header > nav .nav-submenu a',
     )
 
-    assert.match(mobileHeader, /--hh-mobile-header-height:\s*calc\(68px\s*\+\s*env\(safe-area-inset-top,\s*0px\)\)/)
+    assert.match(mobileHeader, /--hh-mobile-header-height:\s*calc\(76px\s*\+\s*env\(safe-area-inset-top,\s*0px\)\)/)
     assert.equal(declarationValue(headerRule, 'height'), 'var(--hh-mobile-header-height)')
     assert.match(headerRule, /padding-top:\s*env\(safe-area-inset-top,\s*0px\)/)
-    assert.equal(declarationValue(getRule(mobileHeader, '.site-header .header-brand-mark'), 'width'), 'clamp(180px, 48vw, 195px)')
+    assert.equal(declarationValue(getRule(mobileHeader, '.site-header .header-brand-mark'), 'width'), 'min(360px, calc(100vw - 96px))')
     assert.equal(declarationValue(getRule(mobileHeader, '.menu-button'), 'min-width'), '44px')
     assert.equal(declarationValue(getRule(mobileHeader, '.menu-button'), 'min-height'), '44px')
     assert.equal(declarationValue(navLinkRule, 'min-height'), '48px')

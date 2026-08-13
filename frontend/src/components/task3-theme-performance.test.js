@@ -48,8 +48,8 @@ describe('task 3 theme and performance contract', () => {
     const missingTokens = [...consumedTokens].filter((token) => !themeDefinitions.has(token)).sort()
 
     assert.deepEqual(missingTokens, [], `Every consumed --hh-* token needs a theme.css definition: ${missingTokens.join(', ')}`)
-    assert.match(themeSource, /--hh-blue-600:\s*rgb\(35,\s*100,\s*171\)/)
-    assert.match(themeSource, /--hh-blue-700:\s*rgb\(24,\s*76,\s*128\)/)
+    assert.match(themeSource, /--hh-blue-600:\s*#0a4f8d/i)
+    assert.match(themeSource, /--hh-blue-700:\s*var\(--hh-brand-deep\)/)
     assert.match(themeSource, /--hh-ink-600:\s*var\(--hh-text-secondary\)/)
     assert.match(themeSource, /--hh-ink-900:\s*var\(--hh-text-primary\)/)
     assert.match(themeSource, /--hh-page-gutter:\s*clamp\(24px,\s*7vw,\s*120px\)/)

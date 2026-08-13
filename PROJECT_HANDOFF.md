@@ -173,3 +173,11 @@ PowerShell 输出曾出现乱码，但当前源码扫描没有发现同类残留
   - `docs/superpowers/specs/2026-08-11-website-content-cms-design.zh-CN.md`
   - `docs/superpowers/plans/2026-08-11-website-content-cms.md`
   - `.superpowers/sdd/cms-final-qa-report.md`
+
+## Release hardening handoff (2026-08-13)
+
+- Canonical contact email: `1084697549@qq.com`. The Django seed, CMS contact section, Vue shared fallback, and contact-page fallback must stay synchronized.
+- Current verification: frontend `npm.cmd --prefix frontend run test` = 210/210; `npm.cmd --prefix frontend run build` = passed; Django full suite = 78/78; `manage.py check` = passed.
+- Production prerequisites: set non-empty `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and `DJANGO_DEBUG=0`; production serves `/static/` from `STATIC_ROOT`, `/cable-assets/` from `STATIC_ROOT/cable-assets`, and `/media/` from `MEDIA_ROOT` through IIS/Nginx or another static server. See `docs/deployment/static-assets.md`.
+- Release gate: run `powershell -ExecutionPolicy Bypass -File .\scripts\check-release.ps1`. It stops on the first failed child command and propagates the child exit code. The fail-fast fixture is `.\scripts\check-release.test.ps1`.
+- Browser matrix: source contracts cover 360px, 393px, 430px, and desktop breakpoints; automated browser control was unavailable in this session, so live console/overflow/menu acceptance remains a deployment-owner gate.

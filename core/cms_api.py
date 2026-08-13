@@ -2,17 +2,20 @@ from collections import defaultdict
 
 from django.db import DatabaseError
 from django.http import JsonResponse
-from django.views.decorators.http import require_GET
+from django.db.models import Prefetch, prefetch_related_objects
 
 from .cms_images import resolve_content_image
 from .models import (
     ApplicationScenario,
     CategoryProduct,
+    CompanyHighlight,
     CompanyProfile,
     Honor,
     PageSection,
     Product,
     ProductCategory,
+    ProductFeature,
+    ProductTag,
     ScenarioProduct,
 )
 
@@ -25,7 +28,9 @@ PAGE_KEYS = ('about', 'market', 'contact')
 
 
 def _serialize_company_profile(profile):
-    highlights = profile.highlights.filter(is_active=True).order_by('sort_order', 'pk')
+    highlights = getattr(profile, 'active_highlights', None)
+    if highlights is None:
+        highlights = profile.highlights.filter(is_active=True).order_by('sort_order', 'pk')
     return {
         'name': profile.name,
         'englishName': profile.english_name,
@@ -38,8 +43,12 @@ def _serialize_company_profile(profile):
 
 
 def _serialize_product(product, scenario_keys, category_keys):
-    tags = product.tags.order_by('sort_order', 'pk')
-    features = product.features.order_by('sort_order', 'pk')
+    tags = getattr(product, 'ordered_tags', None)
+    if tags is None:
+        tags = product.tags.order_by('sort_order', 'pk')
+    features = getattr(product, 'ordered_features', None)
+    if features is None:
+        features = product.features.order_by('sort_order', 'pk')
     return {
         'key': product.key,
         'title': product.title,
@@ -105,10 +114,25 @@ def _isoformat(value):
 def build_site_content_payload():
     try:
         company_profile = CompanyProfile.objects.get(key='main')
+        prefetch_related_objects(
+            [company_profile],
+            Prefetch(
+                'highlights',
+                queryset=CompanyHighlight.objects.filter(is_active=True).order_by('sort_order', 'pk'),
+                to_attr='active_highlights',
+            ),
+        )
     except CompanyProfile.DoesNotExist as exc:
         raise RequiredContentMissing from exc
 
-    products = list(Product.objects.filter(status='published').order_by('sort_order', 'pk'))
+    products = list(
+        Product.objects.filter(status='published')
+        .prefetch_related(
+            Prefetch('tags', queryset=ProductTag.objects.order_by('sort_order', 'pk'), to_attr='ordered_tags'),
+            Prefetch('features', queryset=ProductFeature.objects.order_by('sort_order', 'pk'), to_attr='ordered_features'),
+        )
+        .order_by('sort_order', 'pk')
+    )
     scenarios = list(ApplicationScenario.objects.filter(status='published').order_by('sort_order', 'pk'))
     categories = list(ProductCategory.objects.filter(status='published').order_by('sort_order', 'pk'))
     honors = list(Honor.objects.filter(status='published').order_by('sort_order', 'pk'))
@@ -174,8 +198,9 @@ def build_site_content_payload():
     }
 
 
-@require_GET
 def site_content(request):
+    if request.method != 'GET':
+        return JsonResponse({'detail': '仅支持 GET 请求。'}, status=405)
     try:
         payload = build_site_content_payload()
     except RequiredContentMissing:

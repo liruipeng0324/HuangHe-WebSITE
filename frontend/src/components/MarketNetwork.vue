@@ -10,12 +10,6 @@ const root = ref(null)
 const mapReady = ref(false)
 const isActive = ref(false)
 const isMarketPage = props.variant === 'market-page'
-const facts = [
-  { value: '湖北', label: '公司立足湖北' },
-  { value: '30+', label: '驻外办事处 30 余家' },
-  { value: '全国', label: '产品销售网络遍布全国' },
-  { value: '海外', label: '出口马来西亚、新加坡、越南等国家' },
-]
 const headquarters = { name: '武汉总部', lat: 30.53, lon: 114.36, x: '69.44%', y: '46.16%' }
 const domesticNodes = [
   { name: '北京', lat: 39.90, lon: 116.41, x: '70.67%', y: '30.35%' },
@@ -133,7 +127,7 @@ onBeforeUnmount(() => {
         <div class="market-map-canvas">
           <div class="market-map-sheet" :class="{ 'market-map-sheet--ready': mapReady }">
             <div class="market-world-map">
-              <img class="market-map-image" src="/cable-assets/china-standard-map-gs2023-2762-optimized.jpg" alt="中国地图一比一千万界线版，有邻国、无河流" decoding="async" fetchpriority="high" />
+              <img class="market-map-image" src="/cable-assets/china-standard-map-gs2023-2762-optimized.jpg" alt="中国地图一比一千万界线版，有邻国、无河流" loading="lazy" decoding="async" />
             </div>
             <div class="market-asia-focus" aria-hidden="true"></div>
             <svg class="market-routes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -179,12 +173,6 @@ onBeforeUnmount(() => {
             <span class="market-route-flow-line"></span>
             <span class="market-route-flow-node market-route-flow-node--overseas">东南亚市场</span>
           </div>
-        </div>
-        <div class="market-facts">
-          <article v-for="(fact, index) in facts" :key="fact.label" class="market-fact" :class="{ 'market-route-node--overseas': index === 3 }">
-            <strong>{{ fact.value }}</strong>
-            <span>{{ fact.label }}</span>
-          </article>
         </div>
         <div class="market-actions">
           <a class="market-primary-action" href="/market/">招商合作 <span>→</span></a>

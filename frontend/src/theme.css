@@ -4,8 +4,8 @@
   --hh-brand-deeper: #052b4f;
   --hh-brand-soft: #faf2e0;
   --hh-brand-soft-deep: #f1e2c1;
-  --hh-blue-50: var(--hh-brand-soft);
-  --hh-blue-100: var(--hh-brand-soft-deep);
+  --hh-blue-50: #f3f8ff;
+  --hh-blue-100: #eaf3ff;
   --hh-blue-200: #d9c28f;
   --hh-blue-300: #82b1d8;
   --hh-blue-400: #2879bd;
@@ -19,7 +19,7 @@
   --hh-ink-900: var(--hh-text-primary);
   --hh-ink-600: var(--hh-text-secondary);
   --hh-surface-base: #fffdf8;
-  --hh-surface-soft: var(--hh-brand-soft);
+  --hh-surface-soft: #f4f8ff;
   --hh-surface-panel: rgba(255, 253, 248, 0.88);
   --hh-border-color: rgba(24, 50, 71, 0.14);
   --hh-border-strong: rgba(24, 50, 71, 0.26);
@@ -50,14 +50,14 @@
   --hh-shell-accent-contrast: var(--hh-text-on-primary);
   --hh-shell-footer-bg: var(--hh-brand-deeper);
   --hh-shell-footer-text: var(--hh-text-on-primary);
-  --hh-shell-footer-muted: var(--hh-brand-soft-deep);
+  --hh-shell-footer-muted: #eaf3ff;
   --hh-shell-footer-border: rgba(250, 242, 224, 0.2);
   --hh-shell-form-bg: var(--hh-surface-base);
   --hh-shell-form-text: var(--hh-text-primary);
   --hh-shell-form-muted: var(--hh-text-secondary);
   --hh-shell-form-border: var(--hh-border-color);
-  --hh-home-hero-bg: var(--hh-brand-soft);
-  --hh-home-section-bg: var(--hh-brand-soft-deep);
+  --hh-home-hero-bg: #f4f8ff;
+  --hh-home-section-bg: #eaf3ff;
   --hh-home-panel-bg: var(--hh-surface-panel);
   --p-primary-50: var(--hh-blue-50);
   --p-primary-100: var(--hh-blue-100);

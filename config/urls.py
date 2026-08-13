@@ -8,10 +8,7 @@ from pathlib import Path
 from core.views import contact_inquiry, home, news_detail, news_list
 from core.cms_api import site_content
 
-_CABLE = str(Path(__file__).resolve().parent.parent / 'frontend' / 'dist' / 'cable-assets')
-
 urlpatterns = [
-    re_path(r'^cable-assets/(?P<path>.*)$', serve, {'document_root': _CABLE}),
     path('admin/', admin.site.urls),
     path('', home, name='home'),
     path('about/', home, name='about'),
@@ -28,5 +25,7 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
+    _CABLE = str(Path(__file__).resolve().parent.parent / 'frontend' / 'dist' / 'cable-assets')
+    urlpatterns.insert(0, re_path(r'^cable-assets/(?P<path>.*)$', serve, {'document_root': _CABLE}))
     urlpatterns += static(settings.STATIC_URL, document_root=str(Path(__file__).resolve().parent.parent / 'frontend' / 'dist'))
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

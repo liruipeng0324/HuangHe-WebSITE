@@ -1,15 +1,20 @@
 import json
+import re
 from pathlib import Path
 
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.decorators.http import require_GET
 
 from .models import ContactInquiry, News
 
 FRONTEND_INDEX = Path(__file__).resolve().parent.parent / 'frontend' / 'dist' / 'index.html'
+MAX_CONTACT_BODY_BYTES = 16384
+MAX_CONTACT_NAME_LENGTH = 120
+MAX_CONTACT_PHONE_LENGTH = 40
+MAX_CONTACT_MESSAGE_LENGTH = 4000
+PHONE_PATTERN = re.compile(r'^\+?[0-9][0-9\s().-]{6,39}$')
 
 
 def _news_image_url(news):
@@ -27,19 +32,76 @@ def home(request, **kwargs):
     return HttpResponse(FRONTEND_INDEX.read_text(encoding='utf-8'), content_type='text/html; charset=utf-8')
 
 
+def _contact_error(detail, status=400):
+    return JsonResponse({'ok': False, 'detail': detail, 'message': detail}, status=status)
+
+
+def _parse_contact_payload(request):
+    if request.content_type != 'application/json':
+        return None, '请求必须使用 application/json。'
+
+    content_length = request.META.get('CONTENT_LENGTH')
+    try:
+        if content_length and int(content_length) > MAX_CONTACT_BODY_BYTES:
+            return None, '请求内容过大。'
+    except (TypeError, ValueError):
+        return None, '请求长度无效。'
+
+    try:
+        if content_length:
+            body = request.body
+        else:
+            body = request.read(MAX_CONTACT_BODY_BYTES + 1)
+            if len(body) > MAX_CONTACT_BODY_BYTES:
+                return None, '请求内容过大。'
+        payload = json.loads(body or b'{}')
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None, '请求 JSON 无效。'
+
+    if not isinstance(payload, dict):
+        return None, '请求 JSON 必须是对象。'
+
+    values = {}
+    for field_name, max_length in (
+        ('name', MAX_CONTACT_NAME_LENGTH),
+        ('phone', MAX_CONTACT_PHONE_LENGTH),
+        ('message', MAX_CONTACT_MESSAGE_LENGTH),
+    ):
+        if field_name not in payload:
+            return None, f'{field_name} 为必填字段。'
+        value = payload[field_name]
+        if not isinstance(value, str):
+            return None, f'{field_name} 必须是字符串。'
+        value = value.strip()
+        if len(value) > max_length:
+            return None, f'{field_name} 超出长度限制。'
+        values[field_name] = value
+
+    if not values['name'] or not values['phone']:
+        return None, '请填写姓名和联系电话。'
+    if not PHONE_PATTERN.fullmatch(values['phone']) or not 7 <= len(re.sub(r'\D', '', values['phone'])) <= 20:
+        return None, '联系电话格式无效。'
+    return values, None
+
+
 def contact_inquiry(request):
     if request.method != 'POST':
-        return JsonResponse({'ok': False, 'message': '仅支持 POST 请求'}, status=405)
+        return _contact_error('仅支持 POST 请求。', status=405)
+
+    payload, error = _parse_contact_payload(request)
+    if error:
+        return _contact_error(error)
+
+    inquiry = ContactInquiry(
+        name=payload['name'],
+        phone=payload['phone'],
+        message=payload['message'],
+    )
     try:
-        payload = json.loads(request.body or '{}')
-    except json.JSONDecodeError:
-        payload = request.POST
-    name = str(payload.get('name', '')).strip()
-    phone = str(payload.get('phone', '')).strip()
-    message = str(payload.get('message', '')).strip()
-    if not name or not phone:
-        return JsonResponse({'ok': False, 'message': '请填写姓名和联系电话'}, status=400)
-    inquiry = ContactInquiry.objects.create(name=name, phone=phone, message=message)
+        inquiry.full_clean()
+    except ValidationError:
+        return _contact_error('提交内容无效。')
+    inquiry.save()
     return JsonResponse({'ok': True, 'id': inquiry.id, 'message': '咨询已提交'})
 
 
@@ -63,8 +125,9 @@ def _news_payload(news):
     }
 
 
-@require_GET
 def news_list(request):
+    if request.method != 'GET':
+        return JsonResponse({'detail': '仅支持 GET 请求。'}, status=405)
     news_items = News.objects.filter(status='published').order_by(
         '-is_featured',
         'sort_order',
@@ -73,7 +136,11 @@ def news_list(request):
     return JsonResponse({'items': [_news_payload(news) for news in news_items]})
 
 
-@require_GET
 def news_detail(request, news_id):
-    news = get_object_or_404(News.objects.filter(status='published'), pk=news_id)
+    if request.method != 'GET':
+        return JsonResponse({'detail': '仅支持 GET 请求。'}, status=405)
+    try:
+        news = News.objects.filter(status='published').get(pk=news_id)
+    except News.DoesNotExist:
+        return JsonResponse({'detail': '资讯不存在。'}, status=404)
     return JsonResponse(_news_payload(news))

@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
       <i></i>
     </button>
 
-    <nav ref="navigationRef" id="site-navigation" class="hh-shell-menu" :class="{ open: menuOpen }" @keydown="handleMenuKeydown">
+    <nav ref="navigationRef" id="site-navigation" class="hh-shell-menu" :class="{ open: menuOpen }" @keydown="handleMenuKeydown" @keydown.esc="closeMenu">
       <div v-for="item in navigationItems" :key="item.key" class="nav-item" :class="{ 'nav-item--has-submenu': submenuKeys.has(item.key) }" @focusin="submenuKeys.has(item.key) && (focusedSubmenu = item.key)" @focusout="submenuKeys.has(item.key) && handleSubmenuFocusOut($event, item.key)">
         <a
           :href="item.href"

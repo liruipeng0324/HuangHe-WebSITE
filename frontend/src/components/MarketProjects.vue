@@ -9,7 +9,6 @@ const featuredProjects = [
     partner: '武汉市政建设工程有限公司',
     image: '/cable-assets/project-wuhan-tianhe-airport-cropped.png',
     alt: '武汉天河机场项目资料图',
-    description: '服务大型交通枢纽建设，以稳定的产品交付与工程协同支持机场配套项目。',
   },
   {
     name: '宜昌三峡工程项目',
@@ -17,7 +16,6 @@ const featuredProjects = [
     partner: '宜昌三峡送变电工程有限责任公司',
     image: '/cable-assets/project-three-gorges-south-bank-cropped.png',
     alt: '宜昌三峡工程项目资料图',
-    description: '参与三峡相关重点工程建设，为复杂工程环境提供电缆产品与配套服务。',
   },
 ]
 
@@ -199,7 +197,6 @@ onBeforeUnmount(() => {
       <header class="market-section-heading market-project-heading">
         <p class="kicker">PROJECT CASES</p>
         <h2 id="market-projects-title">项目案例</h2>
-        <p>覆盖电力、重点工程、房地产、铁路与综合建设领域，以长期项目实践验证产品与服务能力。</p>
       </header>
 
       <div class="market-project-featured">
@@ -219,7 +216,6 @@ onBeforeUnmount(() => {
           <Transition name="project-feature" mode="out-in">
             <div :key="activeFeatured.name">
               <h3>{{ activeFeatured.name }}</h3>
-              <p>{{ activeFeatured.description }}</p>
               <dl>
                 <div>
                   <dt>合作单位</dt>

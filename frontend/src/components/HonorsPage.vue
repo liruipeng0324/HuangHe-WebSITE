@@ -14,12 +14,26 @@ const technologyStage = ref(null)
 const activeTechnologyIndex = ref(0)
 const mobileGalleryMode = ref(window.matchMedia('(max-width: 900px)').matches)
 const reducedMotion = prefersReducedMotion()
+const HONORS_AUTOPLAY_DELAY = 4500
+const honorAutoplayPaused = ref(false)
+const technologyAutoplayPaused = ref(false)
+const honorStageVisible = ref(false)
+const technologyStageVisible = ref(false)
+const honorAutoplayProgress = ref(0)
+const technologyAutoplayProgress = ref(0)
 let ctx
 let carouselTimeline
 let technologyTimeline
 let stageResizeObserver
 let technologyResizeObserver
 let mobileGalleryMedia
+let honorAutoplayTimer
+let technologyAutoplayTimer
+let honorAutoplayStartedAt = 0
+let technologyAutoplayStartedAt = 0
+let honorProgressFrame
+let technologyProgressFrame
+let stageVisibilityObserver
 
 const honorPresentationById = new Map(honorGallery.map((item) => [item.id, item]))
 
@@ -58,9 +72,15 @@ function stagePosition(index) {
   return 'hidden'
 }
 
+function stageDistance(stage) {
+  const width = stage?.clientWidth || window.innerWidth
+  return mobileGalleryMode.value
+    ? Math.min(150, Math.max(78, width * 0.23))
+    : Math.min(430, Math.max(190, width * 0.285))
+}
+
 function targetFor(index) {
-  const width = carouselStage.value?.clientWidth || window.innerWidth
-  const distance = Math.min(430, Math.max(190, width * 0.285))
+  const distance = stageDistance(carouselStage.value)
   const position = stagePosition(index)
 
   if (position === 'active') return { x: 0, scale: 1, autoAlpha: 1, zIndex: 3, pointerEvents: 'auto' }
@@ -78,11 +98,6 @@ function layoutStage({ instant = false, intro = false } = {}) {
   carouselTimeline?.kill()
   const items = carouselStage.value.querySelectorAll('[data-honor-index]')
 
-  if (mobileGalleryMode.value) {
-    items.forEach((item) => gsap.set(item, { clearProps: 'transform,opacity,visibility,zIndex,pointerEvents' }))
-    return
-  }
-
   if (instant || reducedMotion) {
     items.forEach((item) => {
       gsap.set(item, { ...targetFor(Number(item.dataset.honorIndex)), xPercent: -50 })
@@ -93,14 +108,20 @@ function layoutStage({ instant = false, intro = false } = {}) {
   carouselTimeline = gsap.timeline({ defaults: { duration: 0.68, ease: 'power3.inOut', overwrite: true } })
   items.forEach((item) => {
     const index = Number(item.dataset.honorIndex)
-    if (intro && stagePosition(index) !== 'hidden') gsap.set(item, { y: 16, autoAlpha: 0 })
-    carouselTimeline.to(item, { ...targetFor(index), xPercent: -50, y: 0 }, 0)
+    const target = { ...targetFor(index), xPercent: -50, y: 0 }
+    if (stagePosition(index) === 'hidden') {
+      gsap.set(item, target)
+      return
+    }
+    if (intro) gsap.set(item, { y: 16, autoAlpha: 0 })
+    carouselTimeline.to(item, target, 0)
   })
 }
 
 function selectHonor(index) {
   if (index === activeIndex.value || !filteredHonors.value.length) return
   activeIndex.value = index
+  restartAutoplay('honors')
   nextTick(() => layoutStage())
 }
 
@@ -112,7 +133,10 @@ function stepHonor(direction) {
 
 watch(filteredHonors, () => {
   activeIndex.value = Math.min(activeIndex.value, Math.max(filteredHonors.value.length - 1, 0))
-  nextTick(() => layoutStage({ instant: true }))
+  nextTick(() => {
+    layoutStage({ instant: true })
+    observeStages()
+  })
 }, { flush: 'post' })
 
 function technologyStagePosition(index) {
@@ -125,8 +149,7 @@ function technologyStagePosition(index) {
 }
 
 function technologyTargetFor(index) {
-  const width = technologyStage.value?.clientWidth || window.innerWidth
-  const distance = Math.min(430, Math.max(190, width * 0.285))
+  const distance = stageDistance(technologyStage.value)
   const position = technologyStagePosition(index)
 
   if (position === 'active') return { x: 0, scale: 1, autoAlpha: 1, zIndex: 3, pointerEvents: 'auto' }
@@ -144,11 +167,6 @@ function layoutTechnologyStage({ instant = false } = {}) {
   technologyTimeline?.kill()
   const items = technologyStage.value.querySelectorAll('[data-technology-index]')
 
-  if (mobileGalleryMode.value) {
-    items.forEach((item) => gsap.set(item, { clearProps: 'transform,opacity,visibility,zIndex,pointerEvents' }))
-    return
-  }
-
   if (instant || reducedMotion) {
     items.forEach((item) => {
       gsap.set(item, { ...technologyTargetFor(Number(item.dataset.technologyIndex)), xPercent: -50 })
@@ -158,17 +176,20 @@ function layoutTechnologyStage({ instant = false } = {}) {
 
   technologyTimeline = gsap.timeline({ defaults: { duration: 0.68, ease: 'power3.inOut', overwrite: true } })
   items.forEach((item) => {
-    technologyTimeline.to(
-      item,
-      { ...technologyTargetFor(Number(item.dataset.technologyIndex)), xPercent: -50, y: 0 },
-      0,
-    )
+    const index = Number(item.dataset.technologyIndex)
+    const target = { ...technologyTargetFor(index), xPercent: -50, y: 0 }
+    if (technologyStagePosition(index) === 'hidden') {
+      gsap.set(item, target)
+      return
+    }
+    technologyTimeline.to(item, target, 0)
   })
 }
 
 function selectTechnology(index) {
   if (index === activeTechnologyIndex.value || !technologyGallery.length) return
   activeTechnologyIndex.value = index
+  restartAutoplay('technology')
   nextTick(() => layoutTechnologyStage())
 }
 
@@ -178,11 +199,141 @@ function stepTechnology(direction) {
   selectTechnology((activeTechnologyIndex.value + direction + length) % length)
 }
 
+function autoplayNow() {
+  return window.performance?.now?.() ?? Date.now()
+}
+
+function progressState(type) {
+  return type === 'honors'
+    ? { progress: honorAutoplayProgress, get startedAt() { return honorAutoplayStartedAt } }
+    : { progress: technologyAutoplayProgress, get startedAt() { return technologyAutoplayStartedAt } }
+}
+
+function syncAutoplayProgress(type) {
+  const state = progressState(type)
+  if (!state.startedAt) return
+  state.progress.value = Math.min(1, Math.max(0, (autoplayNow() - state.startedAt) / HONORS_AUTOPLAY_DELAY))
+}
+
+function animateAutoplayProgress(type) {
+  syncAutoplayProgress(type)
+  const state = progressState(type)
+  if (state.progress.value >= 1 || !shouldAutoplay(type)) return
+  const frame = window.requestAnimationFrame(() => animateAutoplayProgress(type))
+  if (type === 'honors') honorProgressFrame = frame
+  else technologyProgressFrame = frame
+}
+
+function resetAutoplayProgress(type) {
+  const state = progressState(type)
+  state.progress.value = 0
+  if (type === 'honors') honorAutoplayStartedAt = 0
+  else technologyAutoplayStartedAt = 0
+}
+
+function clearAutoplay(type) {
+  if (type === 'honors') {
+    window.clearTimeout(honorAutoplayTimer)
+    window.cancelAnimationFrame(honorProgressFrame)
+    honorAutoplayTimer = undefined
+    honorProgressFrame = undefined
+    return
+  }
+  window.clearTimeout(technologyAutoplayTimer)
+  window.cancelAnimationFrame(technologyProgressFrame)
+  technologyAutoplayTimer = undefined
+  technologyProgressFrame = undefined
+}
+
+function shouldAutoplay(type) {
+  if (reducedMotion) return false
+  if (type === 'honors') return honorStageVisible.value && !honorAutoplayPaused.value
+  return technologyStageVisible.value && !technologyAutoplayPaused.value
+}
+
+function startAutoplay(type, { reset = false } = {}) {
+  clearAutoplay(type)
+  if (reset) resetAutoplayProgress(type)
+  if (!shouldAutoplay(type)) return
+  const state = progressState(type)
+  const currentProgress = state.progress.value
+  const startedAt = autoplayNow() - currentProgress * HONORS_AUTOPLAY_DELAY
+  if (type === 'honors') honorAutoplayStartedAt = startedAt
+  else technologyAutoplayStartedAt = startedAt
+  const advance = () => {
+    if (type === 'honors') stepHonor(1)
+    else stepTechnology(1)
+  }
+  const remaining = Math.max(0, HONORS_AUTOPLAY_DELAY * (1 - currentProgress))
+  if (type === 'honors') {
+    honorAutoplayTimer = window.setTimeout(advance, remaining)
+    animateAutoplayProgress(type)
+    return
+  }
+  technologyAutoplayTimer = window.setTimeout(advance, remaining)
+  animateAutoplayProgress(type)
+}
+
+function restartAutoplay(type) {
+  clearAutoplay(type)
+  resetAutoplayProgress(type)
+  startAutoplay(type)
+}
+
+function pauseAutoplay(type) {
+  syncAutoplayProgress(type)
+  if (type === 'honors') honorAutoplayPaused.value = true
+  else technologyAutoplayPaused.value = true
+  clearAutoplay(type)
+}
+
+function resumeAutoplay(type) {
+  if (type === 'honors') honorAutoplayPaused.value = false
+  else technologyAutoplayPaused.value = false
+  startAutoplay(type)
+}
+
+function handleStageVisibility(entries) {
+  entries.forEach((entry) => {
+    if (entry.target === carouselStage.value) {
+      honorStageVisible.value = entry.isIntersecting
+      if (entry.isIntersecting) startAutoplay('honors')
+      else clearAutoplay('honors')
+    }
+    if (entry.target === technologyStage.value) {
+      technologyStageVisible.value = entry.isIntersecting
+      if (entry.isIntersecting) startAutoplay('technology')
+      else clearAutoplay('technology')
+    }
+  })
+}
+
+function syncInitialStageVisibility() {
+  const isVisible = (stage) => {
+    if (!stage) return false
+    const rect = stage.getBoundingClientRect()
+    return rect.bottom > 0 && rect.top < window.innerHeight
+  }
+  honorStageVisible.value = isVisible(carouselStage.value)
+  technologyStageVisible.value = isVisible(technologyStage.value)
+  startAutoplay('honors')
+  startAutoplay('technology')
+}
+
+function observeStages() {
+  if (!stageVisibilityObserver) return
+  if (carouselStage.value) stageVisibilityObserver.observe(carouselStage.value)
+  if (technologyStage.value) stageVisibilityObserver.observe(technologyStage.value)
+  syncInitialStageVisibility()
+}
+
 function syncMobileGalleryMode(event) {
   mobileGalleryMode.value = event.matches
   nextTick(() => {
     layoutStage({ instant: true })
     layoutTechnologyStage({ instant: true })
+    startAutoplay('honors')
+    startAutoplay('technology')
   })
 }
 
@@ -201,6 +352,16 @@ onMounted(() => {
   if (technologyStage.value && 'ResizeObserver' in window) {
     technologyResizeObserver = new ResizeObserver(() => layoutTechnologyStage({ instant: true }))
     technologyResizeObserver.observe(technologyStage.value)
+  }
+
+  if ('IntersectionObserver' in window) {
+    stageVisibilityObserver = new IntersectionObserver(handleStageVisibility, { threshold: 0.2 })
+    nextTick(observeStages)
+  } else {
+    honorStageVisible.value = true
+    technologyStageVisible.value = true
+    startAutoplay('honors')
+    startAutoplay('technology')
   }
 
   if (!root.value || reducedMotion) return
@@ -226,8 +387,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
   carouselTimeline?.kill()
   technologyTimeline?.kill()
+  clearAutoplay('honors')
+  clearAutoplay('technology')
   stageResizeObserver?.disconnect()
   technologyResizeObserver?.disconnect()
+  stageVisibilityObserver?.disconnect()
   mobileGalleryMedia?.removeEventListener('change', syncMobileGalleryMode)
   ctx?.revert()
 })
@@ -253,6 +417,10 @@ onBeforeUnmount(() => {
           tabindex="0"
           aria-roledescription="轮播图"
           aria-label="资质及荣誉展台"
+          @pointerenter="pauseAutoplay('honors')"
+          @pointerleave="resumeAutoplay('honors')"
+          @focusin="pauseAutoplay('honors')"
+          @focusout="resumeAutoplay('honors')"
           @keydown.left.prevent="stepHonor(-1)"
           @keydown.right.prevent="stepHonor(1)"
         >
@@ -277,6 +445,7 @@ onBeforeUnmount(() => {
           >
             <span class="honors-stage-frame">
               <img
+                v-if="stagePosition(index) !== 'hidden'"
                 :src="item.image"
                 :alt="item.title"
                 :loading="stagePosition(index) === 'active' ? 'eager' : 'lazy'"
@@ -293,6 +462,18 @@ onBeforeUnmount(() => {
           <button class="honors-stage-arrow honors-stage-arrow--next" type="button" aria-label="下一项资质" @click="stepHonor(1)">
             <span aria-hidden="true">→</span>
           </button>
+
+          <div
+            :key="activeIndex"
+            class="honors-autoplay-progress"
+            :class="{ 'is-paused': honorAutoplayPaused || !honorStageVisible }"
+            :style="{ '--honors-autoplay-progress': honorAutoplayProgress }"
+            aria-hidden="true"
+          >
+            <span class="honors-autoplay-progress-track">
+              <span class="honors-autoplay-progress-bar"></span>
+            </span>
+          </div>
 
           <div class="honors-stage-platform" aria-hidden="true"></div>
         </div>
@@ -316,6 +497,10 @@ onBeforeUnmount(() => {
           tabindex="0"
           aria-roledescription="轮播图"
           aria-label="技术实力展台"
+          @pointerenter="pauseAutoplay('technology')"
+          @pointerleave="resumeAutoplay('technology')"
+          @focusin="pauseAutoplay('technology')"
+          @focusout="resumeAutoplay('technology')"
           @keydown.left.prevent="stepTechnology(-1)"
           @keydown.right.prevent="stepTechnology(1)"
         >
@@ -340,6 +525,7 @@ onBeforeUnmount(() => {
           >
             <span class="honors-stage-frame technology-stage-frame">
               <img
+                v-if="technologyStagePosition(index) !== 'hidden'"
                 :src="item.image"
                 :alt="item.title"
                 :loading="technologyStagePosition(index) === 'active' ? 'eager' : 'lazy'"
@@ -366,6 +552,18 @@ onBeforeUnmount(() => {
           >
             <span aria-hidden="true">→</span>
           </button>
+
+          <div
+            :key="activeTechnologyIndex"
+            class="honors-autoplay-progress honors-autoplay-progress--technology"
+            :class="{ 'is-paused': technologyAutoplayPaused || !technologyStageVisible }"
+            :style="{ '--honors-autoplay-progress': technologyAutoplayProgress }"
+            aria-hidden="true"
+          >
+            <span class="honors-autoplay-progress-track">
+              <span class="honors-autoplay-progress-bar"></span>
+            </span>
+          </div>
 
           <div class="honors-stage-platform honors-technology-platform" aria-hidden="true"></div>
         </div>
@@ -591,6 +789,43 @@ onBeforeUnmount(() => {
     0 0 0 1px rgba(255, 255, 255, .9);
 }
 
+.honors-autoplay-progress {
+  position: absolute;
+  z-index: 6;
+  right: 15%;
+  bottom: 18px;
+  left: 15%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(11, 45, 73, .14);
+  pointer-events: none;
+}
+
+.honors-autoplay-progress-track {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.honors-autoplay-progress-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(var(--honors-autoplay-progress, 0));
+  transform-origin: left center;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--honors-blue), var(--honors-cyan));
+  transition: transform 80ms linear;
+  will-change: transform;
+}
+
+.honors-autoplay-progress.is-paused .honors-autoplay-progress-bar {
+  opacity: .82;
+}
+
 .honors-stage-item--landscape {
   width: min(570px, 44vw);
 }
@@ -774,12 +1009,30 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 900px) {
+  .honors-autoplay-progress {
+    display: block;
+    right: 12%;
+    bottom: 12px;
+    left: 12%;
+    height: 3px;
+    background: rgba(11, 45, 73, .2);
+  }
+
+  .honors-autoplay-progress-bar {
+    box-shadow: 0 0 8px rgba(22, 135, 217, .3);
+  }
+
   .honors-stage-arrow {
     display: none !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .honors-autoplay-progress-bar {
+    transform: scaleX(0);
+    will-change: auto;
+  }
+
   .honors-stage-arrow { transition: none; }
 }
 </style>

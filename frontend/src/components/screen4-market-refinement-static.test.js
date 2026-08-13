@@ -37,7 +37,7 @@ describe('screen 4 visual refinement', () => {
 
   it('uses the approved exhibition layout with restrained business overlays', () => {
     assert.doesNotMatch(componentSource, /Q70\.8 38 70\.67/)
-    assert.match(componentSource, /market-network-heading[\s\S]*market-route-console[\s\S]*market-route-flow[\s\S]*market-facts/)
+    assert.match(componentSource, /market-network-heading[\s\S]*market-route-console[\s\S]*market-route-flow[\s\S]*market-actions/)
     assert.match(styleSource, /\.market-map-sheet\s*\{[^}]*border:\s*1px solid[^}]*box-shadow:/s)
     assert.match(styleSource, /\.market-node--hq b\s*\{[^}]*position:\s*absolute/s)
     assert.match(styleSource, /\.market-node--overseas b\s*\{[^}]*border:\s*1px solid/s)
@@ -71,7 +71,7 @@ describe('screen 4 visual refinement', () => {
   it('turns the right side into an interactive market route console', () => {
     assert.match(componentSource, /market-route-console/)
     assert.match(componentSource, /武汉总部[\s\S]*国内网络[\s\S]*东南亚市场/)
-    assert.match(componentSource, /market-route-node--overseas/)
+    assert.match(componentSource, /market-route-flow-node--overseas/)
     assert.match(styleSource, /\.market-network--active \.market-route-node--overseas/)
     assert.match(styleSource, /\.market-network--active \.market-route-node--overseas[\s\S]*color:\s*var\(--hh-blue-500\)/s)
   })

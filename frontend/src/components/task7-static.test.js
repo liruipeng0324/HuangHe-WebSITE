@@ -76,7 +76,7 @@ describe('task 7 motion, responsiveness, and accessibility pass', () => {
     assert.match(appSource, /class="hero-image"/)
     assert.match(appSource, /:alt="`\$\{slide\.label\}背景`"/)
     assert.match(brandStatsSource, /<img alt="[^"]+" class="brand-stats-image"/)
-    assert.match(internalSource, /<img v-for="image in page\.gallery" :key="image" :src="image" alt="" \/>/)
+    assert.match(internalSource, /<img v-for="image in page\.gallery" :key="image" :src="image" alt="" loading="lazy" decoding="async" \/>/)
     assert.match(honorsPageSource, /:alt="item\.title"/)
     assert.equal((honorsPageSource.match(/:alt="item\.title"/g) || []).length, 2)
   })

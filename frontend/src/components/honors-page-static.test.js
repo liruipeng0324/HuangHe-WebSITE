@@ -29,7 +29,10 @@ describe('honors page three-screen design', () => {
     assert.match(component, /@click="selectHonor\(index\)"/)
     assert.match(component, /@click="stepHonor\(-1\)"/)
     assert.match(component, /@click="stepHonor\(1\)"/)
-    assert.doesNotMatch(component, /setInterval|setTimeout/)
+    assert.match(component, /const HONORS_AUTOPLAY_DELAY = 4500/)
+    assert.match(component, /honorAutoplayTimer = window\.setTimeout\(advance, remaining\)/)
+    assert.match(component, /class="honors-autoplay-progress"/)
+    assert.match(component, /:key="activeIndex"/)
   })
 
   it('keeps the exhibition copy minimal and places each certificate name directly below its frame', () => {
@@ -56,6 +59,11 @@ describe('honors page three-screen design', () => {
     assert.match(component, /@click="stepTechnology\(1\)"/)
     assert.match(component, /class="honors-stage-frame technology-stage-frame"/)
     assert.match(component, /<strong class="honors-stage-name"[\s\S]*\{\{ item\.title \}\}/)
+    assert.match(component, /technologyAutoplayTimer = window\.setTimeout\(advance, remaining\)/)
+    assert.match(component, /@pointerenter="pauseAutoplay\('technology'\)"/)
+    assert.match(component, /@pointerleave="resumeAutoplay\('technology'\)"/)
+    assert.match(component, /class="honors-autoplay-progress honors-autoplay-progress--technology"/)
+    assert.match(component, /:key="activeTechnologyIndex"/)
     assert.doesNotMatch(component, /honors-technology-visual|honors-capability-metrics|honors-capability-columns/)
   })
 
@@ -74,5 +82,19 @@ describe('honors page three-screen design', () => {
     assert.match(component, /scrollTrigger:\s*\{[\s\S]*trigger: screen/)
     assert.match(component, /onBeforeUnmount\(\(\) => \{[\s\S]*ctx\?\.revert\(\)/)
     assert.match(component, /@media \(max-width: 900px\)[\s\S]*\.honors-screen\s*\{[^}]*min-height:\s*auto/s)
+  })
+
+  it('pauses both PC exhibition carousels while interacting and cleans up autoplay', () => {
+    assert.match(component, /@pointerenter="pauseAutoplay\('honors'\)"/)
+    assert.match(component, /@pointerleave="resumeAutoplay\('honors'\)"/)
+    assert.match(component, /@focusin="pauseAutoplay\('honors'\)"/)
+    assert.match(component, /@focusout="resumeAutoplay\('honors'\)"/)
+    assert.match(component, /clearAutoplay\('honors'\)[\s\S]*clearAutoplay\('technology'\)/)
+    assert.match(component, /stageVisibilityObserver = new IntersectionObserver/)
+    assert.match(component, /window\.requestAnimationFrame/)
+    assert.match(component, /window\.setTimeout/)
+    assert.doesNotMatch(component, /animation:\s*honors-autoplay-progress/)
+    assert.match(component, /\.honors-autoplay-progress-bar\s*\{[\s\S]*transform:/)
+    assert.match(component, /\.honors-autoplay-progress\.is-paused\s+\.honors-autoplay-progress-bar\s*\{[\s\S]*opacity:/s)
   })
 })
