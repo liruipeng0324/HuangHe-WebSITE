@@ -125,6 +125,30 @@ class InlineManagedAdminMixin:
         return self._has_parent_permission(request, 'delete')
 
 
+class ReadOnlyAdminMixin:
+    """Keep records read-only except for superusers."""
+
+    @staticmethod
+    def _is_superuser(request):
+        return bool(getattr(getattr(request, 'user', None), 'is_superuser', False))
+
+    def has_add_permission(self, request, obj=None):
+        return self._is_superuser(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self._is_superuser(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._is_superuser(request)
+
+
+class ReadOnlyRelationAdminMixin(ReadOnlyAdminMixin):
+    """Keep relation records read-only and hidden from the admin menu."""
+
+    def get_model_perms(self, request):
+        return {}
+
+
 class CompanyHighlightInline(InlineManagedAdminMixin, admin.TabularInline):
     model = CompanyHighlight
     extra = 0
@@ -175,7 +199,7 @@ class NewsAdmin(CmsAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(CompanyProfile)
-class CompanyProfileAdmin(CmsAdminMixin, admin.ModelAdmin):
+class CompanyProfileAdmin(ReadOnlyAdminMixin, CmsAdminMixin, admin.ModelAdmin):
     list_display = ('key', 'name', 'hotline', 'email', 'updated_at')
     list_filter = ('updated_at',)
     search_fields = ('key', 'name', 'english_name', 'address', 'hotline', 'email')
@@ -184,7 +208,7 @@ class CompanyProfileAdmin(CmsAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(CompanyHighlight)
-class CompanyHighlightAdmin(InlineManagedAdminMixin, admin.ModelAdmin):
+class CompanyHighlightAdmin(ReadOnlyRelationAdminMixin, admin.ModelAdmin):
     list_display = ('company_profile', 'label', 'sort_order', 'is_active')
     list_filter = ('company_profile', 'is_active')
     search_fields = ('label', 'company_profile__key', 'company_profile__name')
@@ -227,7 +251,7 @@ class ProductAdmin(CmsAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(ProductTag)
-class ProductTagAdmin(InlineManagedAdminMixin, admin.ModelAdmin):
+class ProductTagAdmin(ReadOnlyRelationAdminMixin, admin.ModelAdmin):
     list_display = ('product', 'label', 'sort_order')
     list_filter = ('product',)
     search_fields = ('label', 'product__key', 'product__title')
@@ -235,7 +259,7 @@ class ProductTagAdmin(InlineManagedAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(ProductFeature)
-class ProductFeatureAdmin(InlineManagedAdminMixin, admin.ModelAdmin):
+class ProductFeatureAdmin(ReadOnlyRelationAdminMixin, admin.ModelAdmin):
     list_display = ('product', 'content', 'sort_order')
     list_filter = ('product',)
     search_fields = ('content', 'product__key', 'product__title')
@@ -252,7 +276,7 @@ class ProductCategoryAdmin(CmsAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(ScenarioProduct)
-class ScenarioProductAdmin(InlineManagedAdminMixin, admin.ModelAdmin):
+class ScenarioProductAdmin(ReadOnlyRelationAdminMixin, admin.ModelAdmin):
     list_display = ('scenario', 'product', 'sort_order')
     list_filter = ('scenario', 'product')
     search_fields = ('scenario__key', 'scenario__title', 'product__key', 'product__title')
@@ -261,7 +285,7 @@ class ScenarioProductAdmin(InlineManagedAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(CategoryProduct)
-class CategoryProductAdmin(InlineManagedAdminMixin, admin.ModelAdmin):
+class CategoryProductAdmin(ReadOnlyRelationAdminMixin, admin.ModelAdmin):
     list_display = ('category', 'product', 'sort_order')
     list_filter = ('category', 'product')
     search_fields = ('category__key', 'category__title', 'product__key', 'product__title')

@@ -35,6 +35,14 @@ describe('market performance archive screen', () => {
     assert.match(style, /\.market-project-list-panel\s*\{[^}]*border-top:\s*4px solid var\(--archive-accent\)/s)
   })
 
+  it('uses soft glow decoration instead of a full-width vertical grid', () => {
+    assert.match(style, /\.market-partners::before,[\s\S]*background:\s*radial-gradient\(circle at 82% 18%/s)
+    assert.match(style, /\.market-project-archive::before\s*\{[\s\S]*background:\s*radial-gradient\(circle at 88% 16%/s)
+    assert.doesNotMatch(style, /\.market-project-archive::before[\s\S]*background-image:[\s\S]*linear-gradient\(90deg/s)
+    assert.match(style, /\.market-projects::after\s*\{[\s\S]*radial-gradient\(ellipse at 38% 42%/s)
+    assert.match(style, /\.market-project-archive::after\s*\{[\s\S]*background:[\s\S]*linear-gradient\(90deg/s)
+  })
+
   it('uses a motion-safe GSAP transition without collapsing the list panel', () => {
     assert.match(component, /import \{ gsap, prefersReducedMotion \} from '\.\.\/animations\/gsap\.js'/)
     assert.match(component, /const selectProjectGroup = async \(group\) =>/)
