@@ -45,8 +45,10 @@ describe('homepage container scroll snap', () => {
   it('coordinates every desktop content screen from one debounced window scroll listener and skips Hero', () => {
     assert.match(appSource, /HOMEPAGE_SNAP_SELECTOR/)
     assert.match(appSource, /findNearestHomepageScreen/)
+    assert.match(appSource, /getHomepageSnapDistance\(window\.innerHeight\)/)
     assert.match(appSource, /isHomepageHeroViewport/)
     assert.match(appSource, /document\.querySelectorAll\(HOMEPAGE_SNAP_SELECTOR\)/)
+    assert.match(appSource, /findNearestHomepageScreen\([\s\S]*?maxDistance:\s*getHomepageSnapDistance\(window\.innerHeight\)/)
     assert.match(appSource, /window\.addEventListener\(['"]scroll['"],\s*scheduleHomepageSnap/)
     assert.doesNotMatch(appSource, /document\.addEventListener\(['"]scrollend['"],\s*snapHomepageToNearestScreen/)
     assert.doesNotMatch(appSource, /supportsDocumentScrollEnd/)

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   findNearestHomepageScreen,
+  getHomepageSnapDistance,
   isHomepageHeroViewport,
   shouldSnapHomepage,
 } from './homepage-scroll-snap.js'
@@ -22,6 +23,27 @@ describe('homepage scroll snap helpers', () => {
     ])
 
     assert.equal(nearest.dataset.key, 'application-scenarios')
+  })
+
+  it('limits snap distance to a small viewport-relative range', () => {
+    assert.equal(getHomepageSnapDistance(320), 72)
+    assert.equal(getHomepageSnapDistance(900), 160)
+    assert.equal(getHomepageSnapDistance(1200), 160)
+
+    assert.equal(
+      findNearestHomepageScreen(
+        [fakeElement(-320, 'about'), fakeElement(210, 'market')],
+        { maxDistance: 160 },
+      ),
+      null,
+    )
+    assert.equal(
+      findNearestHomepageScreen(
+        [fakeElement(-120, 'about'), fakeElement(260, 'market')],
+        { maxDistance: 160 },
+      ).dataset.key,
+      'about',
+    )
   })
 
   it('recognizes when the viewport is still inside Hero', () => {

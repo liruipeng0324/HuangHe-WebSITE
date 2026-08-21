@@ -13,6 +13,7 @@ import { useSiteContent } from './composables/useSiteContent.js'
 import { defaultSiteContent } from './data/siteContent.js'
 import {
   findNearestHomepageScreen,
+  getHomepageSnapDistance,
   HOMEPAGE_SNAP_SELECTOR,
   isHomepageHeroViewport,
   shouldSnapHomepage,
@@ -232,7 +233,10 @@ function snapHomepageToNearestScreen() {
   const hero = document.querySelector('.home-main > .hero-stage')
   if (isHomepageHeroViewport(hero)) return
 
-  const target = findNearestHomepageScreen(document.querySelectorAll(HOMEPAGE_SNAP_SELECTOR))
+  const target = findNearestHomepageScreen(
+    document.querySelectorAll(HOMEPAGE_SNAP_SELECTOR),
+    { maxDistance: getHomepageSnapDistance(window.innerHeight) },
+  )
   const targetTop = Number(target?.getBoundingClientRect?.().top)
   if (!target || !Number.isFinite(targetTop) || Math.abs(targetTop) < 2) return
 
