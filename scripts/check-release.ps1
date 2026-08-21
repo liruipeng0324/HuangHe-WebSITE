@@ -85,6 +85,13 @@ Invoke-ReleaseStep -Name 'frontend tests' -Command { & npm.cmd --prefix $fronten
 Invoke-ReleaseStep -Name 'frontend production build' -Command { & npm.cmd --prefix $frontend run build }
 Invoke-ReleaseStep -Name 'Django system check' -Command { & $python $manage check }
 Invoke-ReleaseStep -Name 'Django deployment check' -Command { & $python $manage check --deploy }
+$releaseDatabaseEngine = $env:DJANGO_DB_ENGINE
+if ([string]::IsNullOrWhiteSpace($releaseDatabaseEngine)) {
+  $releaseDatabaseEngine = 'sqlite'
+}
+if ($releaseDatabaseEngine.Trim().ToLowerInvariant() -eq 'mysql') {
+  Invoke-ReleaseStep -Name 'MySQL connectivity' -Command { & (Join-Path $PSScriptRoot 'check-mysql.ps1') -ProjectRoot $projectRoot }
+}
 Invoke-ReleaseStep -Name 'Django test suite' -EnvironmentOverrides @{ DJANGO_SECURE_SSL_REDIRECT = '0' } -Command { & $python $manage test }
 Invoke-ReleaseStep -Name 'migration drift check' -Command { & $python $manage makemigrations --check --dry-run }
 Invoke-ReleaseStep -Name 'static collection dry run' -Command { & $python $manage collectstatic --noinput --dry-run }

@@ -29,6 +29,8 @@ DEBUG = os.environ.get('DJANGO_DEBUG', '1').lower() in {'1', 'true', 'yes', 'on'
 _secret_key = os.environ.get('DJANGO_SECRET_KEY')
 if not DEBUG and (not _secret_key or not _secret_key.strip()):
     raise ImproperlyConfigured('DJANGO_SECRET_KEY must be set when DJANGO_DEBUG=0.')
+if not DEBUG and len(_secret_key.strip()) < 50:
+    raise ImproperlyConfigured('DJANGO_SECRET_KEY must contain at least 50 characters for a release.')
 SECRET_KEY = _secret_key or 'local-development-only-change-me'
 
 _allowed_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS')
@@ -45,9 +47,19 @@ if not DEBUG and not ALLOWED_HOSTS:
 SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
 SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
 CSRF_COOKIE_SECURE = os.environ.get('DJANGO_CSRF_COOKIE_SECURE', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
+X_FRAME_OPTIONS = 'SAMEORIGIN'
 SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_SECURE_HSTS_SECONDS', '31536000' if not DEBUG else '0'))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
 SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_SECURE_HSTS_PRELOAD', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
+_trust_x_forwarded_proto = os.environ.get('DJANGO_TRUST_X_FORWARDED_PROTO', '0').strip().lower() in {'1', 'true', 'yes', 'on'}
+SECURE_PROXY_SSL_HEADER = (
+    ('HTTP_X_FORWARDED_PROTO', 'https')
+    if _trust_x_forwarded_proto
+    else None
+)
+CONTACT_INQUIRY_RATE_LIMIT_SECONDS = int(
+    os.environ.get('CONTACT_INQUIRY_RATE_LIMIT_SECONDS', '60')
+)
 
 
 # Application definition
@@ -96,12 +108,45 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+_database_engine = os.environ.get('DJANGO_DB_ENGINE', 'sqlite').strip().lower()
+
+if _database_engine == 'sqlite':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
     }
-}
+elif _database_engine == 'mysql':
+    _mysql_environment = {
+        'DJANGO_DB_NAME': os.environ.get('DJANGO_DB_NAME', '').strip(),
+        'DJANGO_DB_USER': os.environ.get('DJANGO_DB_USER', '').strip(),
+        'DJANGO_DB_PASSWORD': os.environ.get('DJANGO_DB_PASSWORD', ''),
+        'DJANGO_DB_HOST': os.environ.get('DJANGO_DB_HOST', '').strip(),
+    }
+    _missing_mysql_settings = [key for key, value in _mysql_environment.items() if not value]
+    if _missing_mysql_settings:
+        raise ImproperlyConfigured(
+            'Missing MySQL settings: ' + ', '.join(_missing_mysql_settings)
+        )
+
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': _mysql_environment['DJANGO_DB_NAME'],
+            'USER': _mysql_environment['DJANGO_DB_USER'],
+            'PASSWORD': _mysql_environment['DJANGO_DB_PASSWORD'],
+            'HOST': _mysql_environment['DJANGO_DB_HOST'],
+            'PORT': os.environ.get('DJANGO_DB_PORT', '3306').strip() or '3306',
+            'OPTIONS': {
+                'charset': 'utf8mb4',
+            },
+        }
+    }
+else:
+    raise ImproperlyConfigured(
+        'DJANGO_DB_ENGINE must be either sqlite or mysql.'
+    )
 
 
 # Password validation

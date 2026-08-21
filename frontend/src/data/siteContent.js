@@ -1,13 +1,19 @@
+import { applicationScenarioPresentation } from './applicationScenarios.js'
+
 const cableAssetPath = (fileName) => `/cable-assets/${fileName}`
 
 export const productCatalog = [
   {
     key: '10kv-power-cable',
     title: '10KV电力电缆',
-    voltage: '6/10kV',
+    voltage: '8.7/15kV',
     image: cableAssetPath('products/10KV三芯电力电缆.jpg?v=20260811-5'),
     tags: ['交联聚乙烯绝缘', '输配电主干', '工程常备'],
     scenarioKeys: ['power-transmission-projects'],
+    insulation: '交联聚乙烯绝缘',
+    applicableScene: '区域配电、变配电站出线与厂区主回路',
+    selectionReason: '当项目处于常规中压配电范围，需要兼顾载流稳定与施工通用性时优先考虑。',
+    specification: '额定电压 8.7/15kV，适用于固定敷设的电力线路。',
     featureList: ['适配区域配电、变配电工程主回路', '兼顾稳定载流与现场敷设效率', '适用于常规城市电网与厂区项目'],
   },
   {
@@ -17,7 +23,22 @@ export const productCatalog = [
     image: cableAssetPath('products/35KV电力电缆.jpg?v=20260810-3'),
     tags: ['中压输电', '主干线路', '稳定供电'],
     scenarioKeys: ['power-transmission-projects'],
+    insulation: '交联聚乙烯绝缘',
+    applicableScene: '中压输电、变电站进出线与大型厂区供电',
+    selectionReason: '当线路等级和输送距离提高，需要中压主干的绝缘可靠性与运行稳定性时选择。',
+    specification: '额定电压 26/35kV，适用于固定敷设的中压主干线路。',
     featureList: ['面向中压输电与变电配套场景', '强化长期运行稳定性与绝缘可靠性', '适合高要求主干电力工程项目'],
+    detail: {
+      standards: ['GB／T 12706', 'IEC 60502'],
+      ratedVoltage: '3.6／6kV-26／35kV',
+      models: ['YJ(L)V', 'YJ(L)Y', 'YJ(L)V22', 'YJ(L)V62', 'YJ(L)Y23', 'YJ(L)Y63', 'YJ(L)V32', 'YJ(L)V72', 'YJ(L)Y33', 'YJ(L)Y73', 'YJ(L)V42', 'YJ(L)V43'],
+      conductorRange: '25mm2-500mm2',
+      coreOptions: ['单芯', '三芯'],
+      operatingTemperature: ['导体长期允许工作温度：90℃', '短路时（最长持续时间不超过5s）电缆最高温度：250℃', '电缆敷设时环境温度不低于：0℃'],
+      bendingRadius: '单芯25D，多芯20D',
+      application: '35kV及以下塑料绝缘电力电缆。',
+      notes: ['导体直流电阻符合GB／T3956的规定。', '1.73U0下局部放电量无可被检测到的放电。', '5min交流耐压试验：3.5U0。', '绝缘热延伸试验满足标准要求。', '可根据用户要求生产阻燃、无卤低烟、防水、防鼠蚁、防紫外线等电缆。', '不同要求的电缆可在原型号前加上ZA、ZB、ZC、WDZC、ZS、FSY、FZ等。'],
+    },
   },
   {
     key: 'low-voltage-power-cable',
@@ -26,7 +47,22 @@ export const productCatalog = [
     image: cableAssetPath('products/低压电力电缆.jpg?v=20260810-3'),
     tags: ['低压配电', '建筑机电', '工业动力'],
     scenarioKeys: ['power-transmission-projects', 'building-distribution', 'industrial-control'],
+    insulation: '塑料绝缘',
+    applicableScene: '建筑配电、工业动力与末端支路',
+    selectionReason: '当建筑或厂区以低压末端配电为主，需要覆盖动力与配电支路时选择。',
+    specification: '额定电压 0.6/1kV，适用于固定敷设的配电与动力线路。',
     featureList: ['覆盖建筑配电与工业动力支路', '便于末端供电系统标准化选型', '适用于多类室内外敷设条件'],
+    detail: {
+      standards: ['GB／T 12706', 'IEC 60502'],
+      ratedVoltage: '0.6／1kV',
+      models: ['V(L)V', 'VVR', 'YJ(L)V', 'YJ(L)Y', 'V(L)V22', 'YJ(L)V22', 'YJ(L)V62', 'YJ(L)Y23', 'YJ(L)Y63', 'V(L)V32', 'YJ(L)V32', 'YJ(L)V72', 'YJ(L)Y33', 'YJ(L)Y73'],
+      conductorRange: '1.5mm2-500mm2',
+      coreOptions: ['1', '2', '3', '4', '5', '2+1', '3+1', '3+2', '4+1'],
+      operatingTemperature: ['导体长期允许工作温度：XLPE90℃，PVC70℃', '短路时（最长持续时间不超过5s）电缆最高温度：XLPE250℃，PVC160℃', '电缆敷设时环境温度不低于：0℃'],
+      bendingRadius: '单芯25D，多芯20D',
+      application: '1KV塑料绝缘电力电缆。',
+      notes: ['导体直流电阻符合GB／T3956的规定。', '5min交流耐压试验：2.5U0＋2kV。', 'XLPE绝缘热延伸试验满足标准要求。', '可根据用户要求生产阻燃、耐火、无卤低烟、防水、防鼠蚁、防紫外线等电缆。', '不同要求的电缆可在原型号前加上ZA、ZB、ZC、ZAN、ZBN、ZCN、WDZC、ZS、FSY、FZ等。'],
+    },
   },
   {
     key: 'control-cable',
@@ -35,6 +71,10 @@ export const productCatalog = [
     image: cableAssetPath('products/控制电缆.png?v=20260810-3'),
     tags: ['控制回路', '信号传输', '自动化配套'],
     scenarioKeys: ['industrial-control'],
+    insulation: '聚氯乙烯绝缘',
+    applicableScene: '生产线、控制柜与自动化设备信号回路',
+    selectionReason: '当回路以控制信号、仪表联动或控制柜接线为主时选择。',
+    specification: '额定电压 450/750V，适用于固定敷设的控制与信号回路。',
     featureList: ['面向生产线与控制柜内部连接', '兼顾信号稳定与安装组织效率', '适配自动化设备与工业控制系统'],
   },
   {
@@ -44,7 +84,21 @@ export const productCatalog = [
     image: cableAssetPath('products/架空绝缘导线.jpg?v=20260810-3'),
     tags: ['架空线路', '户外耐候', '配网延伸'],
     scenarioKeys: ['overhead-transmission'],
+    insulation: '架空绝缘层',
+    applicableScene: '城乡配网、架空线路新建与改造',
+    selectionReason: '当线路采用架空敷设并需要兼顾户外耐候与维护便利时选择。',
+    specification: '适用于 10kV 及以下架空配电线路。',
     featureList: ['适合城乡配网与架空线路改造', '兼顾机械强度与户外运行可靠性', '便于线路延展与维护管理'],
+    detail: {
+      standards: ['GB／T 12527', 'GB／T 14049'],
+      ratedVoltage: '1kV，10kV',
+      models: ['1kV：JKV，JKLV，JKY，JKLY，JKYJ，JKLYJ，JKLGV，JKLGYJ', '10kV：JKYJ，JKLYJ，JKY，JKLY，JKLGY，JKLGYJ／Q'],
+      coreOptions: ['1kV电缆：1,2,4,3＋k', '10kV电缆：1,3,3+k'],
+      operatingTemperature: ['导体长期允许工作温度：XLPE90℃，PVC、PE70℃', '短路时（最长持续时间不超过5s）电缆最高温度：XLPE250℃，PE150℃，PVC160℃', '电缆敷设时环境温度不低于：-20℃'],
+      bendingRadius: '1kV电缆6D，10kV电缆20D',
+      application: '10kV及1KV交联聚乙烯绝缘架空电缆。',
+      notes: ['导体直流电阻符合GB／T 14049或GB／T 12527的规定。', '1min交流耐压试验：1kV电缆3500V，10kV电缆18kV。', '10kV电缆局部放电量不大于20pC。'],
+    },
   },
   {
     key: 'aluminum-stranded-conductor',
@@ -53,7 +107,17 @@ export const productCatalog = [
     image: cableAssetPath('products/钢芯铝绞线.jpg?v=20260810-3'),
     tags: ['长距离输电', '高强度', '架空导体'],
     scenarioKeys: ['overhead-transmission'],
+    insulation: '裸导体',
+    applicableScene: '长距离架空输电与高跨越线路',
+    selectionReason: '当线路需要远距离输送并对导体抗拉和跨距能力有要求时选择。',
+    specification: '钢芯承担机械拉力，铝绞线承担主要导电任务，适用于架空输电线路。',
     featureList: ['适用于长距离架空输电线路', '兼顾导电性能与抗拉强度', '适合复杂外部环境持续运行'],
+    detail: {
+      standards: ['GB／T 1179-2017'],
+      models: ['JL/G1A', 'JL/G1B', 'JL/G2A', 'JL/G2B', 'JL/G3A'],
+      application: '适用于各种电压等级的架空输配电线路。',
+      notes: ['JL/G1A或JL/G1B指普通强度钢线，JL/G2A或JL/G2B指高强度钢线，JL/G3A指特高强度钢线。', '钢芯铝绞线具有结构简单、架设与维护方便、线路造价低、传输容量大等优点。'],
+    },
   },
   {
     key: 'mineral-insulated-cable',
@@ -62,7 +126,21 @@ export const productCatalog = [
     image: cableAssetPath('products/矿物绝缘电缆.png?v=20260810-3'),
     tags: ['耐火型', '消防回路', '特种用电'],
     scenarioKeys: ['fire-special-use'],
+    insulation: '氧化镁矿物绝缘',
+    applicableScene: '消防、应急照明与高温关键回路',
+    selectionReason: '当回路承担消防、应急或高温场所的连续供电任务时优先考虑。',
+    specification: '额定电压 0.6/1kV，适用于耐火与高温要求下的固定敷设回路。',
     featureList: ['服务消防、应急照明与关键回路', '强调耐火、耐高温与运行连续性', '适用于高安全等级建筑与设施'],
+    detail: {
+      standards: ['GB／T 34926', 'JG／313', 'Q／WHH006'],
+      ratedVoltage: '0.6／1kV',
+      models: ['RTTZ', 'RTTVZ', 'RTTY', 'ZWDZ-RTTYZ', 'YTTW', 'YTTWY', 'YTTWV', 'WDZ-YTTWY', 'WDZ-BTLY（NG-A、BTLY）', 'WDZ-BTFY（BBTRZ、TBTRZY、RTXMY）'],
+      conductorRange: '25mm2-500mm2',
+      coreOptions: ['单芯', '二～五芯'],
+      productCategories: ['铜芯矿物绝缘铜护套防火电缆', '铜芯矿物绝缘铝护套防火电缆', '铜芯矿物绝缘超柔性防火电缆'],
+      operatingTemperature: ['导体长期允许工作温度：90℃', '短路时（最长持续时间不超过5s）电缆最高温度：250℃'],
+      application: '可应用于电缆回路易受着火蔓延影响或火灾直接影响场所的消防应急系统、应急照明、消防电梯、消防泵以及人口高度密集类场所；火灾发生时可为900℃以下火场继续提供3小时内的救援供电。',
+    },
   },
   {
     key: 'building-wire',
@@ -71,7 +149,19 @@ export const productCatalog = [
     image: cableAssetPath('products/布电线.png?v=20260810-3'),
     tags: ['末端布线', '建筑配电', '安装灵活'],
     scenarioKeys: ['building-distribution', 'fire-special-use'],
+    insulation: '聚氯乙烯绝缘',
+    applicableScene: '住宅、公共建筑室内末端布线',
+    selectionReason: '当工程聚焦室内末端布线且需要便于穿管、敷设和维护时选择。',
+    specification: '额定电压 450/750V，适用于建筑室内固定敷设。',
     featureList: ['覆盖建筑内部末端布线需求', '适配住宅、公共建筑与配套改造', '兼顾安装便利与日常维护效率'],
+    detail: {
+      standards: ['GB／T 5023', 'JB／T 8734', 'JB／T 10491', 'IEC 60227'],
+      ratedVoltage: '300／500V，450／750V',
+      models: ['BV', 'BLV', 'BVR', 'BVV', 'BLVV', 'BVVB', 'BLVVB', 'RV', 'RVV', 'RVS', 'RVVP', 'BYJ', 'WDZ-BYJ'],
+      bendingRadius: '6D',
+      application: '布电线。',
+      notes: ['产品结构形式图示未转成文字。'],
+    },
   },
   {
     key: 'branch-cable',
@@ -80,7 +170,18 @@ export const productCatalog = [
     image: cableAssetPath('products/预分支电缆.jpg?v=20260810-3'),
     tags: ['竖向供电', '高层建筑', '成套交付'],
     scenarioKeys: ['building-distribution'],
+    insulation: '塑料绝缘',
+    applicableScene: '高层建筑竖向干线与楼层分配电',
+    selectionReason: '当高层建筑需要预制化竖向供电并减少现场分支制作时选择。',
+    specification: '额定电压 0.6/1kV，适用于建筑竖向预分支配电系统。',
     featureList: ['适用于高层建筑竖向配电系统', '减少现场分支制作工作量', '提升安装效率与交付一致性'],
+    detail: {
+      standards: ['JB／T 10636'],
+      ratedVoltage: '0.6／1kV',
+      models: ['FZ-VV', 'FZ-ZVV', 'FZ-NVV', 'FZ-YJV', 'FZ-ZYJV', 'FZ-NYJV', 'FZ-WDYJY', 'FZ-WDZNYJY'],
+      application: '预分支电缆。',
+      notes: ['产品结构形式图示未转成文字。'],
+    },
   },
   {
     key: 'photovoltaic-cable',
@@ -89,9 +190,28 @@ export const productCatalog = [
     image: cableAssetPath('products/光伏电缆PV1-F.png?v=20260810-3'),
     tags: ['新能源应用', '直流侧连接', '耐候运行'],
     scenarioKeys: ['new-energy-application'],
+    insulation: '交联聚烯烃绝缘',
+    applicableScene: '光伏组件、汇流箱与逆变器直流侧连接',
+    selectionReason: '当电缆位于光伏直流侧并长期暴露于户外环境时选择。',
+    specification: '光伏系统直流侧专用结构，适用于组件至逆变器之间的连接。',
     featureList: ['适用于光伏组件与逆变器之间的直流连接', '兼顾户外耐候、耐紫外与长期运行稳定性'],
+    detail: {
+      standards: ['T/CEEIA218.1-2012', 'NB/T42073-2016', 'GB/T38573-2020', 'GB/T51368-2019', 'IEC60898-2', 'EN50618', 'IEC62930', 'TUV认证', 'UL4703'],
+      ratedVoltage: '额定直流电压1.5kV；交流电压0.6/1kV（NB/T42073-2016）',
+      models: ['PV1-F', 'H1Z2Z2-K', 'TUV 2PfG 1169', 'UL 4703', 'ZC-YJLHVX-1.8/3kV'],
+      application: '适用于光伏组件、汇流箱、逆变器之间的连接及光伏系统直流侧应用。',
+      notes: ['PV1-F通常采用镀锡无氧铜导体，绝缘和护套材料多为辐照交联聚烯烃。', 'H1Z2Z2-K适用于各种光伏系统，尤其适用于大型光伏电站。', 'TUV 2PfG 1169具有耐候性和抗老化性能。', 'UL 4703适用于需要符合美国市场要求的光伏项目。', 'ZC-YJLHVX-1.8/3kV为阻燃型光伏电缆，原文描述为铝合金导体、交联聚乙烯绝缘、聚乙烯外护套并带钢带铠装结构。', '选型时需结合额定电压、导体材料、绝缘材料、工作温度范围及具体环境条件确认。'],
+    },
   },
 ]
+
+export const productDetailFallbacks = Object.freeze(
+  Object.fromEntries(
+    productCatalog
+      .filter((product) => product.detail)
+      .map((product) => [product.key, product.detail]),
+  ),
+)
 
 export const applicationScenarios = [
   {
@@ -101,7 +221,7 @@ export const applicationScenarios = [
     description: '面向输电线路、变配电工程与区域电网建设，强调主干供电的稳定连接。',
     icon: '⚡',
     accentLabel: '主干供电',
-    image: cableAssetPath('application-scenarios/输配电工程.png'),
+    image: applicationScenarioPresentation['power-transmission-projects'].image,
     relatedProductKeys: ['10kv-power-cable', '35kv-power-cable', 'low-voltage-power-cable'],
   },
   {
@@ -111,7 +231,7 @@ export const applicationScenarios = [
     description: '覆盖建筑内部配电、末端布线与竖向供电，兼顾安全、效率与可维护性。',
     icon: '🏢',
     accentLabel: '楼宇系统',
-    image: cableAssetPath('application-scenarios/建筑配电.png'),
+    image: applicationScenarioPresentation['building-distribution'].image,
     relatedProductKeys: ['low-voltage-power-cable', 'building-wire', 'branch-cable'],
   },
   {
@@ -121,7 +241,7 @@ export const applicationScenarios = [
     description: '服务自动化设备、控制柜与产线系统，确保信号与动力传输连续可靠。',
     icon: '🛠',
     accentLabel: '自动化场景',
-    image: cableAssetPath('application-scenarios/工业控制.png'),
+    image: applicationScenarioPresentation['industrial-control'].image,
     relatedProductKeys: ['low-voltage-power-cable', 'control-cable'],
   },
   {
@@ -131,7 +251,7 @@ export const applicationScenarios = [
     description: '面向架空线路与远距离输送场景，兼顾机械强度、耐候性与持续运行能力。',
     icon: '🗼',
     accentLabel: '户外线路',
-    image: cableAssetPath('application-scenarios/架空输电.png'),
+    image: applicationScenarioPresentation['overhead-transmission'].image,
     relatedProductKeys: ['overhead-insulated-conductor', 'aluminum-stranded-conductor'],
   },
   {
@@ -141,7 +261,7 @@ export const applicationScenarios = [
     description: '满足耐火、应急供电与特种工况下的稳定运行要求，突出关键回路安全保障。',
     icon: '🛡',
     accentLabel: '关键回路',
-    image: cableAssetPath('application-scenarios/消防与特种用电.png'),
+    image: applicationScenarioPresentation['fire-special-use'].image,
     relatedProductKeys: ['mineral-insulated-cable', 'building-wire'],
   },
   {
@@ -151,7 +271,7 @@ export const applicationScenarios = [
     description: '面向光伏发电与新能源系统连接，兼顾户外耐候、直流传输与长期运行稳定性。',
     icon: '☀',
     accentLabel: '新能源系统',
-    image: cableAssetPath('application-scenarios/新能源应用.png'),
+    image: applicationScenarioPresentation['new-energy-application'].image,
     relatedProductKeys: ['photovoltaic-cable'],
   },
 ]
@@ -251,6 +371,52 @@ export const pageSections = {
   contact: {},
 }
 
+// CMS can override this list. Keep the current approved homepage sequence as
+// the offline/default contract so the visual layout remains stable before the
+// first API response arrives or when the backend is temporarily unavailable.
+export const homepageScreens = [
+  {
+    key: 'about',
+    title: '关于我们',
+    isVisible: true,
+    backgroundImage: '/cable-assets/about-background-v1.png',
+    desktopHeightVh: 100,
+    mobileHeightVh: 100,
+    containerMode: 'frame',
+    sortOrder: 10,
+  },
+  {
+    key: 'application-scenarios',
+    title: '应用场景',
+    isVisible: true,
+    backgroundImage: '',
+    desktopHeightVh: 100,
+    mobileHeightVh: 100,
+    containerMode: 'frame',
+    sortOrder: 20,
+  },
+  {
+    key: 'market-network',
+    title: '市场网络',
+    isVisible: true,
+    backgroundImage: '/cable-assets/market-network-background-v2.png',
+    desktopHeightVh: 100,
+    mobileHeightVh: 100,
+    containerMode: 'frame',
+    sortOrder: 30,
+  },
+  {
+    key: 'news-events',
+    title: '新闻与活动',
+    isVisible: true,
+    backgroundImage: '/cable-assets/news-events-background-v1.png',
+    desktopHeightVh: 100,
+    mobileHeightVh: 100,
+    containerMode: 'frame',
+    sortOrder: 40,
+  },
+]
+
 export const defaultSiteContent = {
   companyProfile,
   productCatalog,
@@ -258,6 +424,7 @@ export const defaultSiteContent = {
   productCategories,
   honors,
   pageSections,
+  homepageScreens,
 }
 
 export default {
@@ -270,5 +437,6 @@ export default {
   honors,
   companyProfile,
   pageSections,
+  homepageScreens,
   defaultSiteContent,
 }

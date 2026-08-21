@@ -83,6 +83,29 @@ describe('task 3 theme and performance contract', () => {
     assert.match(productionEquipmentSource, /@media\s*\(prefers-reduced-motion:\s*reduce\)/)
   })
 
+  it('keeps audited shell and news interactions off layout properties', () => {
+    const styleSource = read(path.join(srcRoot, 'style.css'))
+    const auditedTransitions = [
+      ...styleSource.matchAll(/\.footer-social-desktop[\s\S]*?transition:\s*([^;]+)/g),
+      ...styleSource.matchAll(/\.news-desk-timeline a[\s\S]*?transition:\s*([^;]+)/g),
+      ...styleSource.matchAll(/\.internal-page--news \.news-archive-timeline-item[\s\S]*?transition:\s*([^;]+)/g),
+    ].map((match) => match[1])
+
+    assert.ok(auditedTransitions.length >= 3)
+    assert.doesNotMatch(
+      auditedTransitions.join(';'),
+      /\b(?:max-height|height|padding|margin|width|top|left|grid-template)\b/i,
+    )
+    assert.match(
+      styleSource,
+      /\.news-desk-timeline a:hover\s*\{[^}]*transform:\s*translateX\(4px\)/s,
+    )
+    assert.match(
+      styleSource,
+      /\.internal-page--news \.news-archive-timeline-item:hover\s*\{[^}]*transform:\s*translateX\(6px\)/s,
+    )
+  })
+
   it('renders equipment headings without the removed description paragraphs', () => {
     const aboutPageSource = read(aboutPagePath)
     const productionEquipmentSource = read(productionEquipmentPath)

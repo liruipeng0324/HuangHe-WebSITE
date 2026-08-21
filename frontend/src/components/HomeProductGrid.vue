@@ -1,18 +1,23 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createGsapContext, gsap, prefersReducedMotion } from '../animations/gsap.js'
+import { useSiteContent } from '../composables/useSiteContent.js'
 
 const root = ref(null)
-const products = [
-  ['35kV及以下塑料绝缘电力电缆', '35KV电力电缆.jpg?v=20260810-3', '输配电场景'],
-  ['0.6/1kV柔性矿物质绝缘防火系列电力电缆', '矿物绝缘电缆.png?v=20260810-3', '柔性防火'],
-  ['光伏电缆', '光伏电缆PV1-F.png?v=20260810-3', '新能源应用'],
-  ['450/750V塑料绝缘控制电缆', '控制电缆.png?v=20260810-3', '工业控制'],
-  ['1KV塑料绝缘电力电缆', '低压电力电缆.jpg?v=20260810-3', '建筑配电'],
-  ['10kV及1KV交联聚乙烯绝缘架空电缆', '架空绝缘导线.jpg?v=20260810-3', '架空输电'],
-  ['JL/G1A钢芯铝绞线', '钢芯铝绞线.jpg?v=20260810-3', '电网导线'],
-  ['预分支电缆', '预分支电缆.jpg?v=20260810-3', '建筑配电'],
-]
+const siteContent = useSiteContent()
+const products = computed(() => (
+  Array.isArray(siteContent.content.productCatalog)
+    ? siteContent.content.productCatalog
+      .filter((product) => product?.key && product?.title)
+      .slice(0, 8)
+      .map((product) => ({
+        key: product.key,
+        title: product.title,
+        image: product.image || '/cable-assets/hero-product-blue.png',
+        use: product.tags?.[0] || product.voltage || '电缆产品',
+      }))
+    : []
+))
 let ctx
 let observer
 let entryTimeline
@@ -61,15 +66,103 @@ onBeforeUnmount(() => {
     <h2>产品中心</h2>
     <p class="home-product-intro">覆盖输配电、建筑配电与工业控制场景</p>
     <div class="home-product-grid">
-      <article v-for="[title, image, use] in products" :key="title" class="home-product-card" :class="{ 'home-product-card--photovoltaic': image.startsWith('光伏电缆PV1-F.png') }">
-        <img :src="`/cable-assets/products/${image}`" :alt="title" loading="lazy" decoding="async" />
+      <a
+        v-for="product in products"
+        :key="product.key"
+        class="home-product-card"
+        href="/products/#product-system"
+        :aria-label="`查看${product.title}`"
+      >
+        <img :src="product.image" :alt="product.title" loading="lazy" decoding="async" />
         <div class="home-product-card-copy">
           <div class="home-product-card-copy-content">
-            <small>{{ use }}</small>
-            <span>{{ title }}</span>
+            <small>{{ product.use }}</small>
+            <span>{{ product.title }}</span>
           </div>
         </div>
-      </article>
+      </a>
     </div>
+    <p v-if="!products.length" class="home-product-empty">产品内容正在由后台维护。</p>
+    <a class="home-product-all" href="/products/#product-system">查看全部产品 <span aria-hidden="true">→</span></a>
   </section>
 </template>
+
+<style scoped>
+.home-product-all {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  align-self: center;
+  gap: 18px;
+  margin-top: 28px;
+  padding: 0 4px 7px;
+  border-bottom: 1px solid var(--hh-blue-500);
+  color: var(--hh-blue-500);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.home-product-empty {
+  margin: 18px auto 0;
+  color: var(--hh-text-secondary);
+}
+
+@media (max-width: 900px) {
+  .home-product-section {
+    padding: 62px 16px 52px;
+    text-align: left;
+  }
+
+  .home-product-section > .kicker,
+  .home-product-section > h2,
+  .home-product-intro {
+    width: 100%;
+  }
+
+  .home-product-grid {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .home-product-card {
+    min-width: 0;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(16, 50, 79, .08);
+  }
+
+  .home-product-card img {
+    aspect-ratio: 1 / .82;
+    object-fit: cover;
+  }
+
+  .home-product-card-copy {
+    min-height: 88px;
+    padding: 10px 11px 12px;
+  }
+
+  .home-product-card-copy span {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .home-product-all {
+    align-self: stretch;
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-product-card,
+  .home-product-card img,
+  .home-product-card-copy::before,
+  .home-product-card-copy::after,
+  .home-product-card-copy-content {
+    transition: none !important;
+  }
+}
+</style>

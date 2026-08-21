@@ -1,7 +1,10 @@
 import json
+import hashlib
 import re
 from pathlib import Path
 
+from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
@@ -84,6 +87,19 @@ def _parse_contact_payload(request):
     return values, None
 
 
+def _contact_rate_limit_key(request):
+    client_ip = (request.META.get('REMOTE_ADDR') or 'unknown').strip() or 'unknown'
+    digest = hashlib.sha256(client_ip.encode('utf-8')).hexdigest()
+    return f'contact-inquiry-rate:{digest}'
+
+
+def _contact_submission_is_rate_limited(request):
+    timeout = getattr(settings, 'CONTACT_INQUIRY_RATE_LIMIT_SECONDS', 60)
+    if timeout <= 0:
+        return False
+    return not cache.add(_contact_rate_limit_key(request), True, timeout=timeout)
+
+
 def contact_inquiry(request):
     if request.method != 'POST':
         return _contact_error('仅支持 POST 请求。', status=405)
@@ -91,6 +107,8 @@ def contact_inquiry(request):
     payload, error = _parse_contact_payload(request)
     if error:
         return _contact_error(error)
+    if _contact_submission_is_rate_limited(request):
+        return _contact_error('提交过于频繁，请稍后再试。', status=429)
 
     inquiry = ContactInquiry(
         name=payload['name'],

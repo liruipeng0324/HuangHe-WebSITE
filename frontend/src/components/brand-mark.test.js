@@ -32,7 +32,7 @@ describe('brand mark asset', () => {
     assert.match(style, /\.brand-mark img\s*\{[^}]*transform:\s*translateY\(-39%\)/s)
     assert.match(style, /\.header-brand-mark\s*\{[^}]*width:\s*300px/s)
     assert.match(style, /\.site-header--compact \.header-brand-mark\s*\{\s*width:\s*270px/s)
-    assert.match(style, /@media \(min-width: 901px\) and \(max-width: 1200px\)[\s\S]*?\.site-header \.header-brand-mark\s*\{\s*width:\s*290px/s)
+    assert.match(style, /@media \(min-width: 901px\) and \(max-width: 1200px\)[\s\S]*?\.site-header \.header-brand-mark\s*\{\s*width:\s*clamp\(250px,\s*26vw,\s*290px\)/s)
     assert.match(style, /@media \(min-width: 1201px\) and \(max-width: 1400px\)[\s\S]*?\.site-header \.header-brand-mark\s*\{\s*width:\s*300px/s)
     assert.ok(
       (style.match(/width:\s*min\(360px,\s*calc\(100vw - 96px\)\)/g) || []).length >= 3,

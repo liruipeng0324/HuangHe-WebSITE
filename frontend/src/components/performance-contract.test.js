@@ -21,7 +21,7 @@ describe('frontend performance contract', () => {
     const marketSource = read(path.join(componentsRoot, 'MarketNetwork.vue'))
 
     assert.match(internalPageSource, /<img v-for="image in page\.gallery"[^>]*loading="lazy"[^>]*decoding="async"/)
-    assert.match(homeProductSource, /<img :src="`\/cable-assets\/products\/\$\{image\}`"[^>]*loading="lazy"[^>]*decoding="async"/)
+    assert.match(homeProductSource, /<img :src="product\.image"[^>]*loading="lazy"[^>]*decoding="async"/)
     assert.match(marketSource, /china-standard-map-gs2023-2762-optimized\.jpg/)
     assert.match(marketSource, /loading="lazy"/)
     assert.doesNotMatch(marketSource, /fetchpriority="high"/)

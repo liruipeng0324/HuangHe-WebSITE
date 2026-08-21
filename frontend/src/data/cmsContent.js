@@ -1,4 +1,4 @@
-import { defaultSiteContent } from './siteContent.js'
+import { defaultSiteContent, productDetailFallbacks } from './siteContent.js'
 
 const contentTypes = {
   companyProfile: 'object',
@@ -7,6 +7,7 @@ const contentTypes = {
   productCategories: 'array',
   honors: 'array',
   pageSections: 'object',
+  homepageScreens: 'array',
 }
 
 let siteContentPromise = null
@@ -31,6 +32,7 @@ function createFallbackContent() {
       market: { ...defaultSiteContent.pageSections.market },
       contact: { ...defaultSiteContent.pageSections.contact },
     },
+    homepageScreens: defaultSiteContent.homepageScreens.map((screen) => ({ ...screen })),
   }
 }
 
@@ -39,6 +41,7 @@ function validateCmsPayload(payload) {
   if (payload.schemaVersion !== 1) throw new Error('Unsupported CMS schemaVersion')
 
   for (const [key, type] of Object.entries(contentTypes)) {
+    if (key === 'homepageScreens' && payload[key] === undefined) continue
     const value = payload[key]
     const valid = type === 'array' ? Array.isArray(value) : isRecord(value)
     if (!valid) throw new Error(`Invalid CMS content structure: ${key}`)
@@ -48,11 +51,21 @@ function validateCmsPayload(payload) {
 function mapCmsContent(payload) {
   return {
     companyProfile: payload.companyProfile,
-    productCatalog: payload.productCatalog,
+    productCatalog: payload.productCatalog.map((product) => {
+      const localDetail = productDetailFallbacks[product?.key]
+      const cmsDetail = isRecord(product?.detail) ? product.detail : null
+      if (!localDetail && !cmsDetail) return product
+
+      const detail = { ...localDetail, ...cmsDetail }
+      return { ...product, detail }
+    }),
     applicationScenarios: payload.applicationScenarios,
     productCategories: payload.productCategories,
     honors: payload.honors,
     pageSections: payload.pageSections,
+    homepageScreens: Array.isArray(payload.homepageScreens)
+      ? payload.homepageScreens
+      : defaultSiteContent.homepageScreens,
   }
 }
 

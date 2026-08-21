@@ -3,7 +3,7 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 
 set "PROJECT_ROOT=%~dp0"
-set "SITE_URL=http://localhost:8000/"
+set "SITE_URL=http://127.0.0.1:8000/"
 set "SERVER_HOST=0.0.0.0"
 set "SERVER_PORT=8000"
 set "MANAGE_FILE=%PROJECT_ROOT%manage.py"

@@ -1,26 +1,22 @@
-import importlib
 from collections import Counter
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from core import content_seed
 from core.models import (
     ApplicationScenario,
     CategoryProduct,
     CompanyHighlight,
     CompanyProfile,
     Honor,
+    HomepageScreen,
     PageSection,
     Product,
     ProductCategory,
     ProductFeature,
     ProductTag,
     ScenarioProduct,
-)
-
-
-FROZEN_SEED_MODULE = importlib.import_module(
-    'core.migrations.0006_seed_site_content'
 )
 
 
@@ -69,7 +65,7 @@ def _ensure(model, lookup, defaults, mode, stats):
 
 
 def _seed_site_content(mode):
-    frozen = FROZEN_SEED_MODULE
+    frozen = content_seed
     stats = Counter(created=0, skipped=0, updated=0)
 
     with transaction.atomic():
@@ -222,6 +218,25 @@ def _seed_site_content(mode):
                     'legacy_image_path': item.get('image', ''),
                     'status': 'published',
                     'sort_order': sort_order,
+                },
+                mode,
+                stats,
+            )
+
+        for item in frozen.HOMEPAGE_SCREENS:
+            _ensure(
+                HomepageScreen,
+                {'key': item['key']},
+                {
+                    'title': item.get('title', ''),
+                    'label': item.get('label', ''),
+                    'is_visible': item.get('is_visible', True),
+                    'legacy_background_path': item.get('legacy_background_path', ''),
+                    'desktop_height_vh': item.get('desktop_height_vh', 100),
+                    'mobile_height_vh': item.get('mobile_height_vh', 100),
+                    'container_mode': item.get('container_mode', 'frame'),
+                    'status': 'published',
+                    'sort_order': item.get('sort_order', 0),
                 },
                 mode,
                 stats,

@@ -10,6 +10,7 @@ from .models import (
     CompanyHighlight,
     CompanyProfile,
     Honor,
+    HomepageScreen,
     PageSection,
     Product,
     ProductCategory,
@@ -46,6 +47,7 @@ class ContentTestCase(TestCase):
         ProductCategory.objects.all().delete()
         Honor.objects.all().delete()
         PageSection.objects.all().delete()
+        HomepageScreen.objects.all().delete()
         CompanyHighlight.objects.all().delete()
         CompanyProfile.objects.all().delete()
 
@@ -108,6 +110,43 @@ class ContentQueryServiceTests(ContentTestCase):
         self.assertEqual(
             [item.section_key for item in content.page_sections],
             [first_section.section_key, second_section.section_key],
+        )
+
+    def test_homepage_screens_are_visible_published_only_and_ordered_by_sort_order_then_pk(self):
+        first = HomepageScreen.objects.create(
+            key='first-screen',
+            title='First screen',
+            status='published',
+            is_visible=True,
+            sort_order=10,
+        )
+        second = HomepageScreen.objects.create(
+            key='second-screen',
+            title='Second screen',
+            status='published',
+            is_visible=True,
+            sort_order=10,
+        )
+        HomepageScreen.objects.create(
+            key='hidden-screen',
+            title='Hidden screen',
+            status='published',
+            is_visible=False,
+            sort_order=0,
+        )
+        HomepageScreen.objects.create(
+            key='draft-screen',
+            title='Draft screen',
+            status='draft',
+            is_visible=True,
+            sort_order=0,
+        )
+
+        content = _load_query_service()()
+
+        self.assertEqual(
+            [item.key for item in content.homepage_screens],
+            [first.key, second.key],
         )
 
     def test_relations_include_only_published_parents_and_products_in_link_order(self):
@@ -252,6 +291,7 @@ class SiteContentPayloadServiceTests(ContentTestCase):
                 'productCategories',
                 'honors',
                 'pageSections',
+                'homepageScreens',
             },
         )
         self.assertEqual(payload['schemaVersion'], 1)

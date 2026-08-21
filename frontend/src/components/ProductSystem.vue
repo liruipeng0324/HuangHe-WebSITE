@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useSiteContent } from '../composables/useSiteContent.js'
+import { applicationScenarioPresentation } from '../data/applicationScenarios.js'
+import ProductDetailDrawer from './ProductDetailDrawer.vue'
 
 const props = defineProps({
   selectedScenario: {
@@ -17,6 +19,13 @@ const DEFAULT_PRODUCT_PRESENTATION = Object.freeze({
   voltage: '规格待补充',
   image: '/cable-assets/hero-product-blue.png',
   tags: [],
+  insulation: '绝缘类型待补充',
+  insulationLabel: '产品标签',
+  applicableScene: '适用场景待补充',
+  applicableSceneLabel: '应用标签',
+  selectionReason: '请结合电压等级、敷设环境与工程规范确认。',
+  selectionReasonLabel: '选型参考',
+  specification: '技术参数待补充',
   featureList: [],
 })
 const DEFAULT_CATEGORY_PRESENTATION = Object.freeze({
@@ -27,19 +36,60 @@ const DEFAULT_CATEGORY_PRESENTATION = Object.freeze({
 })
 const DEFAULT_SCENARIO_PRESENTATION = Object.freeze({
   title: '应用场景',
-  icon: '•',
 })
 const EMPTY_SCENARIO = Object.freeze({ key: '', ...DEFAULT_SCENARIO_PRESENTATION })
 const EMPTY_CATEGORY = Object.freeze({ key: '', ...DEFAULT_CATEGORY_PRESENTATION })
 
+const DEFAULT_SCENARIO_ICON = Object.freeze({
+  viewBox: '0 0 32 32',
+  paths: Object.freeze(['M16 4v24M4 16h24']),
+})
+const SCENARIO_ICON_MAP = Object.freeze({
+  'power-transmission-projects': applicationScenarioPresentation['power-transmission-projects'].icon,
+  'building-distribution': applicationScenarioPresentation['building-distribution'].icon,
+  'industrial-control': applicationScenarioPresentation['industrial-control'].icon,
+  'overhead-transmission': applicationScenarioPresentation['overhead-transmission'].icon,
+  'fire-special-use': applicationScenarioPresentation['fire-special-use'].icon,
+  'new-energy-application': applicationScenarioPresentation['new-energy-application'].icon,
+})
+
 function textOrFallback(value, fallback) {
   return typeof value === 'string' && value.trim() ? value : fallback
+}
+
+function semanticOrFallback(value, fallback) {
+  const normalized = typeof value === 'string' ? value.trim() : ''
+  if (!normalized || normalized.includes('待补充') || normalized === DEFAULT_PRODUCT_PRESENTATION.selectionReason) {
+    return fallback
+  }
+  return normalized
+}
+
+function cleanStringList(value, fallback) {
+  return Array.isArray(value)
+    ? value.filter((item) => typeof item === 'string' && item.trim())
+    : fallback
 }
 
 function adaptProduct(product) {
   const record = product && typeof product === 'object' ? product : {}
   const key = textOrFallback(record.key, '')
   if (!key) return null
+  const tags = Array.isArray(product?.tags)
+    ? cleanStringList(product.tags, DEFAULT_PRODUCT_PRESENTATION.tags)
+    : DEFAULT_PRODUCT_PRESENTATION.tags
+  const featureList = Array.isArray(product?.featureList)
+    ? cleanStringList(product.featureList, DEFAULT_PRODUCT_PRESENTATION.featureList)
+    : DEFAULT_PRODUCT_PRESENTATION.featureList
+  const insulationFallback = tags[0] || DEFAULT_PRODUCT_PRESENTATION.insulation
+  const applicableSceneFallback = tags[1] || DEFAULT_PRODUCT_PRESENTATION.applicableScene
+  const selectionReasonFallback = featureList[0] || DEFAULT_PRODUCT_PRESENTATION.selectionReason
+  const specificationFallback = record.voltage
+    ? `额定电压 ${record.voltage}，详情以技术资料为准。`
+    : DEFAULT_PRODUCT_PRESENTATION.specification
+  const insulationValue = semanticOrFallback(record.insulation, '')
+  const applicableSceneValue = semanticOrFallback(record.applicableScene, '')
+  const selectionReasonValue = semanticOrFallback(record.selectionReason, '')
 
   return {
     ...record,
@@ -47,12 +97,15 @@ function adaptProduct(product) {
     title: textOrFallback(record.title, DEFAULT_PRODUCT_PRESENTATION.title),
     voltage: textOrFallback(record.voltage, DEFAULT_PRODUCT_PRESENTATION.voltage),
     image: textOrFallback(record.image, DEFAULT_PRODUCT_PRESENTATION.image),
-    tags: Array.isArray(product?.tags)
-      ? product.tags.filter((tag) => typeof tag === 'string' && tag.trim())
-      : DEFAULT_PRODUCT_PRESENTATION.tags,
-    featureList: Array.isArray(product?.featureList)
-      ? product.featureList.filter((feature) => typeof feature === 'string' && feature.trim())
-      : DEFAULT_PRODUCT_PRESENTATION.featureList,
+    tags,
+    insulation: insulationValue || insulationFallback,
+    insulationLabel: insulationValue ? '绝缘类型' : DEFAULT_PRODUCT_PRESENTATION.insulationLabel,
+    applicableScene: applicableSceneValue || applicableSceneFallback,
+    applicableSceneLabel: applicableSceneValue ? '适用场景' : DEFAULT_PRODUCT_PRESENTATION.applicableSceneLabel,
+    selectionReason: selectionReasonValue || selectionReasonFallback,
+    selectionReasonLabel: selectionReasonValue ? '选型理由' : DEFAULT_PRODUCT_PRESENTATION.selectionReasonLabel,
+    specification: semanticOrFallback(record.specification, specificationFallback),
+    featureList,
   }
 }
 
@@ -65,7 +118,6 @@ function adaptScenario(scenario) {
     ...record,
     key,
     title: textOrFallback(record.title, DEFAULT_SCENARIO_PRESENTATION.title),
-    icon: textOrFallback(record.icon, DEFAULT_SCENARIO_PRESENTATION.icon),
   }
 }
 
@@ -121,16 +173,20 @@ const visibleProducts = computed(() => {
 })
 const pageSize = 3
 const catalogPage = ref(0)
+const selectedProduct = ref(null)
+const open = ref(false)
 const catalogPageCount = computed(() => Math.max(1, Math.ceil(visibleProducts.value.length / pageSize)))
 const paginatedProducts = computed(() => visibleProducts.value.slice(catalogPage.value * pageSize, (catalogPage.value + 1) * pageSize))
 
 watch(() => props.selectedScenario, (value) => {
+  closeProductDetail()
   const nextCategory = scenarioCategoryMap[value]
   if (nextCategory) activeCategory.value = nextCategory
 })
 
 watch(activeCategory, () => {
   catalogPage.value = 0
+  closeProductDetail()
 })
 
 watch(catalogPageCount, (count) => {
@@ -147,6 +203,21 @@ function selectScenario(scenarioKey) {
 
 function changeCatalogPage(direction) {
   catalogPage.value = Math.min(catalogPageCount.value - 1, Math.max(0, catalogPage.value + direction))
+  closeProductDetail()
+}
+
+function openProductDetail(product) {
+  selectedProduct.value = product
+  open.value = true
+}
+
+function closeProductDetail() {
+  open.value = false
+  selectedProduct.value = null
+}
+
+function scenarioIconFor(scenarioKey) {
+  return SCENARIO_ICON_MAP[scenarioKey] || DEFAULT_SCENARIO_ICON
 }
 </script>
 
@@ -154,7 +225,7 @@ function changeCatalogPage(direction) {
   <section id="product-system" class="product-center product-center-overview product-system section-pad">
     <nav class="product-scenario-nav" aria-label="应用场景导航">
       <button
-        v-for="scenario in applicationScenarios"
+        v-for="(scenario, scenarioIndex) in applicationScenarios"
         :key="scenario.key"
         type="button"
         class="product-scenario-nav-item"
@@ -162,14 +233,53 @@ function changeCatalogPage(direction) {
         :aria-pressed="currentScenario.key === scenario.key"
         @click="selectScenario(scenario.key)"
       >
-        <span class="product-scenario-nav-icon" aria-hidden="true">{{ scenario.icon }}</span>
+        <span class="product-scenario-nav-index" aria-hidden="true">{{ String(scenarioIndex + 1).padStart(2, '0') }}</span>
+        <span class="product-scenario-nav-icon" aria-hidden="true">
+          <svg
+            class="product-scenario-nav-icon-svg"
+            :viewBox="scenarioIconFor(scenario.key).viewBox"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.55"
+            aria-hidden="true"
+          >
+            <path v-for="path in scenarioIconFor(scenario.key).paths" :key="path" :d="path"></path>
+          </svg>
+        </span>
         <strong>{{ scenario.title }}</strong>
       </button>
     </nav>
 
+    <div class="product-category-nav product-category-nav--mobile" aria-label="产品系列导航">
+      <div id="product-category-options" class="product-category-nav-list">
+        <button
+          v-for="(category, categoryIndex) in productCategories"
+          :key="category.key"
+          type="button"
+          class="product-category-item"
+          :class="{ 'is-active': currentCategory.key === category.key }"
+          :aria-pressed="currentCategory.key === category.key"
+          @click="selectCategory(category.key)"
+        >
+          <span class="product-category-index">{{ String(categoryIndex + 1).padStart(2, '0') }}</span>
+          <span class="product-category-copy">
+            <strong>{{ category.label }}</strong>
+            <small>{{ category.note }}</small>
+          </span>
+          <span class="product-category-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </div>
+
     <div class="product-center-heading" data-product-reveal>
       <p class="kicker">PRODUCT CENTER</p>
-      <h2>选择适合{{ currentScenario.title }}的产品</h2>
+      <p class="product-kicker-mobile">PRODUCT CENTER / PRODUCT SERIES</p>
+      <h2>
+        <span class="product-heading-desktop">选择适合{{ currentScenario.title }}的产品</span>
+        <span class="product-heading-mobile">{{ currentScenario.title }} / 产品选型</span>
+      </h2>
       <span aria-hidden="true"></span>
     </div>
 
@@ -178,6 +288,7 @@ function changeCatalogPage(direction) {
         <div>
           <span class="product-catalog-eyebrow">CURRENT SERIES / {{ currentCategory.label }}</span>
           <h2>{{ currentCategory.title }}</h2>
+          <p class="product-catalog-series-note">{{ currentCategory.note }}</p>
         </div>
         <div class="product-catalog-heading-actions">
           <span class="product-catalog-count">{{ String(visibleProducts.length).padStart(2, '0') }} PRODUCTS</span>
@@ -195,6 +306,10 @@ function changeCatalogPage(direction) {
           :key="product.key"
           class="product-catalog-card"
           data-product-reveal
+          tabindex="0"
+          @click="openProductDetail(product)"
+          @keydown.enter.self.prevent="openProductDetail(product)"
+          @keydown.space.self.prevent="openProductDetail(product)"
         >
           <div class="product-catalog-media">
             <img :src="product.image" :alt="product.title" loading="lazy">
@@ -208,14 +323,12 @@ function changeCatalogPage(direction) {
             <div class="product-catalog-tags">
               <small v-for="tag in product.tags?.slice(0, 3)" :key="tag">{{ tag }}</small>
             </div>
-            <button type="button" class="product-catalog-action" @click="emit('open-inquiry', product)">
-              技术咨询 <span>↗</span>
-            </button>
           </div>
         </article>
       </div>
     </div>
   </section>
+  <ProductDetailDrawer :product="selectedProduct" :open="open" @close="closeProductDetail" />
 </template>
 
 <style scoped>
@@ -276,8 +389,25 @@ function changeCatalogPage(direction) {
 }
 
 .product-scenario-nav-icon {
-  font-size: 21px;
-  filter: saturate(.7);
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+  color: currentColor;
+}
+
+.product-scenario-nav-icon-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.product-scenario-nav-index,
+.product-heading-mobile,
+.product-kicker-mobile,
+.product-category-nav--mobile {
+  display: none;
 }
 
 .product-context-panel {
@@ -727,6 +857,18 @@ function changeCatalogPage(direction) {
   transform: translateY(-5px);
 }
 
+.product-catalog-series-note {
+  margin: 8px 0 0;
+  color: #69859b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.product-catalog-card:focus-visible {
+  outline: 2px solid var(--product-blue);
+  outline-offset: 4px;
+}
+
 .product-catalog-media {
   position: relative;
   overflow: hidden;
@@ -789,28 +931,20 @@ function changeCatalogPage(direction) {
   font-size: 10px;
 }
 
-.product-catalog-action {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 10px 0 0;
-  border: 0;
-  border-top: 1px solid var(--product-line);
-  color: var(--product-blue);
-  background: transparent;
-  cursor: pointer;
-  font-size: 12px;
-  text-align: left;
-}
+@media (min-width: 901px) {
+  .product-catalog-card {
+    transition: border-color 180ms ease;
+  }
 
-.product-catalog-action span {
-  font-size: 18px;
-  transition: transform 180ms ease;
-}
+  .product-catalog-card:hover {
+    transform: none;
+  }
 
-.product-catalog-action:hover span {
-  transform: translate(3px, -3px);
+  .product-catalog-card-body {
+    gap: 13px;
+    padding-top: 16px;
+  }
+
 }
 
 @media (min-width: 981px) {
@@ -886,20 +1020,193 @@ function changeCatalogPage(direction) {
 }
 
 @media (max-width: 900px) {
-  .product-catalog-action {
+  .product-center-overview {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .product-scenario-nav {
+    display: none;
+  }
+
+  .product-category-nav--mobile {
+    position: static;
+    display: grid;
+    gap: 0;
+    margin-top: 0;
+  }
+
+  .product-category-nav--mobile .product-category-nav-heading {
+    display: none;
+  }
+
+  .product-category-nav-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .product-category-nav--mobile .product-category-item {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) 18px;
+    min-height: 58px;
+    padding: 8px;
+    border: 1px solid var(--product-line);
+    border-radius: 12px;
+    background: #fff;
+    --product-category-shift: 0px;
+  }
+
+  .product-category-nav--mobile .product-category-item:hover,
+  .product-category-nav--mobile .product-category-item.is-active {
+    --product-category-shift: 0px;
+    color: var(--product-blue);
+    background: #eef7ff;
+  }
+
+  .product-category-nav--mobile .product-category-item > .product-category-arrow,
+  .product-category-nav--mobile .product-category-item.is-active > .product-category-arrow {
+    transform: none;
+  }
+
+  .product-category-nav--mobile .product-category-index {
+    align-self: start;
+    padding-top: 2px;
+  }
+
+  .product-category-nav--mobile .product-category-copy {
+    gap: 3px;
+  }
+
+  .product-category-nav--mobile .product-category-copy strong {
+    font-size: 12px;
+  }
+
+  .product-category-nav--mobile .product-category-copy small {
+    display: none;
+    font-size: 9px;
+  }
+
+  .product-category-nav--mobile .product-category-item > .product-category-arrow {
+    width: 20px;
+    height: 20px;
+  }
+
+  .product-category-nav--mobile .product-category-item.is-active > .product-category-arrow {
+    color: var(--product-blue);
+    background: transparent;
+  }
+
+  .product-catalog-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .product-center-heading {
+    justify-items: start;
+    margin: 26px 0 18px;
+    text-align: left;
+  }
+
+  .product-heading-desktop {
+    display: none;
+  }
+
+  .product-kicker-mobile {
+    display: block;
+    margin: 0;
+    color: var(--product-blue);
+    font: 10px 'DM Mono', monospace;
+    letter-spacing: .16em;
+  }
+
+  .product-heading-mobile {
+    display: inline;
+  }
+
+  .product-center-heading > span {
+    width: 48px;
+    height: 2px;
+    margin-top: 0;
+  }
+
+  .product-catalog-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .product-catalog-heading-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .product-catalog-card {
+    overflow: hidden;
+    border: 1px solid var(--product-line);
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .product-catalog-card:hover {
+    transform: none;
+  }
+
+  .product-catalog-media {
+    aspect-ratio: 5 / 3;
+    background: #eef3f5;
+  }
+
+  .product-catalog-media img {
+    padding: 12px;
+    object-fit: contain;
+    transition: none;
+  }
+
+  .product-catalog-card:hover .product-catalog-media img {
+    transform: none;
+  }
+
+  .product-catalog-card-body {
+    gap: 12px;
+    padding: 14px 14px 16px;
+  }
+
+  .product-catalog-card-title {
+    gap: 6px;
+  }
+
+  .product-catalog-card-title > span {
+    display: none;
+  }
+
+  .product-catalog-card-title h3 {
+    min-height: 0;
+    font-size: 17px;
+  }
+
+  .product-catalog-tags {
+    gap: 8px 12px;
+  }
+
+  .product-catalog-tags small {
+    padding: 0;
+    border: 0;
+    color: #5e7b93;
+    font-size: 11px;
+  }
+
+  .product-catalog-pagination button {
+    min-width: 44px;
     min-height: 44px;
   }
 }
 
 @media (max-width: 680px) {
   .product-scenario-nav {
-    display: flex;
-    overflow-x: auto;
-    justify-content: flex-start;
-  }
-
-  .product-scenario-nav-item {
-    flex: 0 0 150px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .product-context-panel {
@@ -951,38 +1258,26 @@ function changeCatalogPage(direction) {
     grid-template-columns: 1fr;
   }
 
-  .product-category-nav {
-    position: static;
-    display: flex;
-    overflow-x: auto;
-    gap: 8px;
-    padding-bottom: 10px;
-    scrollbar-width: none;
-  }
-
-  .product-category-nav::-webkit-scrollbar {
+  .product-category-nav--mobile .product-category-nav-heading {
     display: none;
+    width: 100%;
+    padding: 0 0 10px;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
   }
 
-  .product-category-nav-heading {
-    display: none;
-  }
-
-  .product-category-item {
-    display: flex;
-    flex: 0 0 190px;
-    min-height: 58px;
-    padding: 10px 12px;
-    border: 1px solid var(--product-line);
-  }
-
-  .product-category-item:hover,
-  .product-category-item.is-active {
-    --product-category-shift: 0px;
-  }
-
-  .product-category-arrow {
+  .product-category-toggle {
     margin-left: auto;
+    color: var(--product-blue);
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .product-category-nav-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .product-catalog-grid {

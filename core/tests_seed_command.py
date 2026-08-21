@@ -1,5 +1,7 @@
 from contextlib import redirect_stdout
 from io import StringIO
+import importlib
+import inspect
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -11,6 +13,7 @@ from .models import (
     CompanyHighlight,
     CompanyProfile,
     Honor,
+    HomepageScreen,
     PageSection,
     Product,
     ProductCategory,
@@ -33,6 +36,7 @@ class SeedSiteContentCommandTests(TransactionTestCase):
         CompanyProfile.objects.all().delete()
         Honor.objects.all().delete()
         PageSection.objects.all().delete()
+        HomepageScreen.objects.all().delete()
 
     @staticmethod
     def seeded_counts():
@@ -48,6 +52,7 @@ class SeedSiteContentCommandTests(TransactionTestCase):
             'category_products': CategoryProduct.objects.count(),
             'honors': Honor.objects.count(),
             'page_sections': PageSection.objects.count(),
+            'homepage_screens': HomepageScreen.objects.count(),
         }
 
     @staticmethod
@@ -55,6 +60,16 @@ class SeedSiteContentCommandTests(TransactionTestCase):
         output = StringIO()
         call_command('seed_site_content', *args, stdout=output)
         return output.getvalue()
+
+    def test_runtime_seed_command_uses_a_non_migration_seed_module(self):
+        command_module = importlib.import_module('core.management.commands.seed_site_content')
+        command_source = inspect.getsource(command_module)
+        self.assertNotIn('core.migrations.0006_seed_site_content', command_source)
+
+        runtime_seed = importlib.import_module('core.content_seed')
+        migration_seed = importlib.import_module('core.migrations.0006_seed_site_content')
+        self.assertEqual(runtime_seed.COMPANY_PROFILE, migration_seed.COMPANY_PROFILE)
+        self.assertEqual(runtime_seed.PRODUCT_CATALOG, migration_seed.PRODUCT_CATALOG)
 
     def test_empty_database_is_seeded_and_summary_reports_created_records(self):
         output = self.run_command()
@@ -73,9 +88,10 @@ class SeedSiteContentCommandTests(TransactionTestCase):
                 'category_products': 12,
                 'honors': 19,
                 'page_sections': 17,
+                'homepage_screens': 4,
             },
         )
-        self.assertIn('created=146', output)
+        self.assertIn('created=150', output)
         self.assertIn('skipped=0', output)
         self.assertIn('updated=0', output)
 

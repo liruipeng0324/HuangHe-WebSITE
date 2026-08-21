@@ -13,7 +13,9 @@ from .models import (
     CompanyHighlight,
     CompanyProfile,
     ContactInquiry,
+    CmsChangeLog,
     Honor,
+    HomepageScreen,
     News,
     PageSection,
     Product,
@@ -37,6 +39,7 @@ CONTENT_MODELS = (
     CategoryProduct,
     Honor,
     PageSection,
+    HomepageScreen,
 )
 
 GROUP_NAMES = ('内容编辑员', '内容发布员', '咨询处理员')
@@ -94,6 +97,8 @@ class CmsGroupMigrationTests(TestCase):
         if editor is None:
             return
         expected = self.permission_keys_for(CONTENT_MODELS, ('view', 'add', 'change'))
+        audit_content_type = ContentType.objects.get_for_model(CmsChangeLog)
+        expected.add((audit_content_type.app_label, audit_content_type.model, 'view_cmschangelog'))
 
         self.assertEqual(self.permission_keys(editor), expected)
         self.assertFalse(any(codename.startswith('publish_') for _app, _model, codename in expected))
@@ -105,6 +110,8 @@ class CmsGroupMigrationTests(TestCase):
             return
         expected = self.permission_keys_for(CONTENT_MODELS, ('view', 'add', 'change', 'delete'))
         expected |= self.publish_permission_keys_for(CONTENT_MODELS)
+        audit_content_type = ContentType.objects.get_for_model(CmsChangeLog)
+        expected.add((audit_content_type.app_label, audit_content_type.model, 'view_cmschangelog'))
 
         self.assertTrue(self.publish_permission_keys_for(CONTENT_MODELS))
         self.assertEqual(self.permission_keys(publisher), expected)
@@ -121,6 +128,20 @@ class CmsGroupMigrationTests(TestCase):
         }
 
         self.assertEqual(self.permission_keys(inquiry_group), expected)
+
+    def test_content_groups_can_view_cms_change_logs_without_mutation_permissions(self):
+        content_type = ContentType.objects.get_for_model(CmsChangeLog)
+        view_key = (content_type.app_label, content_type.model, 'view_cmschangelog')
+        mutation_keys = {
+            (content_type.app_label, content_type.model, codename)
+            for codename in ('add_cmschangelog', 'change_cmschangelog', 'delete_cmschangelog')
+        }
+
+        for group_name in ('内容编辑员', '内容发布员'):
+            with self.subTest(group=group_name):
+                keys = self.permission_keys(Group.objects.get(name=group_name))
+                self.assertIn(view_key, keys)
+                self.assertTrue(mutation_keys.isdisjoint(keys))
 
     def test_migration_does_not_create_users_and_initialization_is_idempotent(self):
         self.assertEqual(get_user_model().objects.count(), 0)

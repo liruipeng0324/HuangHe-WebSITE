@@ -1,4 +1,7 @@
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import post_delete, post_save
 from django.utils import timezone
 
 
@@ -21,6 +24,37 @@ class ContactInquiry(models.Model):
 
     def __str__(self):
         return f'{self.name} · {self.phone}'
+
+
+class CmsChangeLog(models.Model):
+    ACTION_CHOICES = (
+        ('create', '新增'),
+        ('change', '修改'),
+        ('delete', '删除'),
+    )
+
+    model_label = models.CharField('模型', max_length=120, db_index=True)
+    object_id = models.CharField('对象标识', max_length=100, db_index=True)
+    object_repr = models.CharField('对象', max_length=255, blank=True, default='')
+    action = models.CharField('动作', max_length=20, choices=ACTION_CHOICES, db_index=True)
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cms_change_logs',
+        verbose_name='操作者',
+    )
+    created_at = models.DateTimeField('时间', auto_now_add=True, db_index=True)
+    summary = models.JSONField('变更摘要', default=dict, blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        verbose_name = 'CMS 变更记录'
+        verbose_name_plural = 'CMS 变更记录'
+
+    def __str__(self):
+        return f'{self.model_label} {self.object_id} · {self.get_action_display()}'
 
 
 class News(models.Model):
@@ -68,6 +102,91 @@ class OrderedPublishedContent(models.Model):
 
     class Meta:
         abstract = True
+
+
+HOMEPAGE_SCREEN_CONTAINER_CHOICES = [
+    ('frame', '带框容器'),
+    ('full', '全宽容器'),
+]
+HOMEPAGE_SCREEN_HEIGHT_MIN = 60
+HOMEPAGE_SCREEN_HEIGHT_MAX = 140
+
+
+class HomepageScreen(OrderedPublishedContent):
+    key = models.CharField('标识', max_length=80, unique=True)
+    title = models.CharField('标题', max_length=200, blank=True, default='')
+    label = models.CharField('标签', max_length=200, blank=True, default='')
+    is_visible = models.BooleanField('首页显示', default=True)
+    background_image = models.ImageField(
+        '背景图片',
+        upload_to='homepage/',
+        max_length=500,
+        blank=True,
+        default='',
+    )
+    legacy_background_path = models.CharField(
+        '旧背景路径',
+        max_length=500,
+        blank=True,
+        default='',
+    )
+    desktop_height_vh = models.PositiveSmallIntegerField(
+        '桌面屏幕高度（vh）',
+        default=100,
+        validators=[
+            MinValueValidator(HOMEPAGE_SCREEN_HEIGHT_MIN),
+            MaxValueValidator(HOMEPAGE_SCREEN_HEIGHT_MAX),
+        ],
+    )
+    mobile_height_vh = models.PositiveSmallIntegerField(
+        '移动屏幕高度（vh）',
+        default=100,
+        validators=[
+            MinValueValidator(HOMEPAGE_SCREEN_HEIGHT_MIN),
+            MaxValueValidator(HOMEPAGE_SCREEN_HEIGHT_MAX),
+        ],
+    )
+    container_mode = models.CharField(
+        '容器模式',
+        max_length=20,
+        choices=HOMEPAGE_SCREEN_CONTAINER_CHOICES,
+        default='frame',
+    )
+
+    class Meta:
+        ordering = ['sort_order', 'pk']
+        verbose_name = '首页内容屏'
+        verbose_name_plural = '首页内容屏'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    desktop_height_vh__gte=HOMEPAGE_SCREEN_HEIGHT_MIN,
+                    desktop_height_vh__lte=HOMEPAGE_SCREEN_HEIGHT_MAX,
+                ),
+                name='homepage_screen_desktop_height_range',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    mobile_height_vh__gte=HOMEPAGE_SCREEN_HEIGHT_MIN,
+                    mobile_height_vh__lte=HOMEPAGE_SCREEN_HEIGHT_MAX,
+                ),
+                name='homepage_screen_mobile_height_range',
+            ),
+        ]
+        permissions = [('publish_homepagescreen', 'Can publish homepage screen')]
+
+    @property
+    def image(self):
+        """Expose the background through the existing image URL service contract."""
+        return self.background_image
+
+    @property
+    def legacy_image_path(self):
+        """Expose the legacy path through the existing image URL service contract."""
+        return self.legacy_background_path
+
+    def __str__(self):
+        return self.title or self.label or self.key
 
 
 class CompanyProfile(models.Model):
@@ -213,6 +332,42 @@ class CategoryProduct(models.Model):
         ]
         verbose_name = '分类产品关联'
         verbose_name_plural = '分类产品关联'
+
+
+def _touch_updated_at(instance):
+    if not instance or not instance.pk:
+        return
+    timestamp = timezone.now()
+    instance.__class__.objects.filter(pk=instance.pk).update(updated_at=timestamp)
+    instance.updated_at = timestamp
+
+
+_RELATION_PARENT_FIELDS = {
+    CompanyHighlight: 'company_profile',
+    ProductTag: 'product',
+    ProductFeature: 'product',
+    ScenarioProduct: 'scenario',
+    CategoryProduct: 'category',
+}
+
+
+def _touch_relation_parent(sender, instance, **_kwargs):
+    _touch_updated_at(getattr(instance, _RELATION_PARENT_FIELDS[sender], None))
+
+
+for _relation_model in _RELATION_PARENT_FIELDS:
+    post_save.connect(
+        _touch_relation_parent,
+        sender=_relation_model,
+        dispatch_uid=f'core.touch_{_relation_model._meta.label_lower}_save',
+        weak=False,
+    )
+    post_delete.connect(
+        _touch_relation_parent,
+        sender=_relation_model,
+        dispatch_uid=f'core.touch_{_relation_model._meta.label_lower}_delete',
+        weak=False,
+    )
 
 
 class Honor(OrderedPublishedContent):

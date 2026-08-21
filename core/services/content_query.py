@@ -9,6 +9,7 @@ from ..models import (
     CompanyHighlight,
     CompanyProfile,
     Honor,
+    HomepageScreen,
     PageSection,
     Product,
     ProductCategory,
@@ -30,6 +31,7 @@ class PublishedContent:
     categories: list
     honors: list
     page_sections: list
+    homepage_screens: list
     scenario_product_keys: dict
     product_scenario_keys: dict
     category_product_keys: dict
@@ -79,6 +81,13 @@ def get_published_page_sections():
     return list(PageSection.objects.filter(status='published').order_by('sort_order', 'pk'))
 
 
+def get_published_homepage_screens():
+    return list(
+        HomepageScreen.objects.filter(status='published', is_visible=True)
+        .order_by('sort_order', 'pk')
+    )
+
+
 def get_published_relations(products, scenarios, categories):
     product_ids = [product.pk for product in products]
     scenario_ids = [scenario.pk for scenario in scenarios]
@@ -119,6 +128,7 @@ def query_published_content():
     categories = get_published_categories()
     honors = get_published_honors()
     page_sections = get_published_page_sections()
+    homepage_screens = get_published_homepage_screens()
     relations = get_published_relations(products, scenarios, categories)
     return PublishedContent(
         company_profile=company_profile,
@@ -127,5 +137,6 @@ def query_published_content():
         categories=categories,
         honors=honors,
         page_sections=page_sections,
+        homepage_screens=homepage_screens,
         **relations,
     )

@@ -9,6 +9,7 @@ from django.test import SimpleTestCase
 
 
 CANONICAL_CONTACT_EMAIL = '1084697549@qq.com'
+VALID_RELEASE_SECRET_KEY = 'release-test-secret-key-' + 'x' * 26
 
 
 class ReleaseContractTests(SimpleTestCase):
@@ -32,6 +33,7 @@ print(json.dumps({
     'debug': settings.DEBUG,
     'allowed_hosts': settings.ALLOWED_HOSTS,
     'secure_ssl_redirect': settings.SECURE_SSL_REDIRECT,
+    'secure_proxy_ssl_header': settings.SECURE_PROXY_SSL_HEADER,
     'session_cookie_secure': settings.SESSION_COOKIE_SECURE,
     'csrf_cookie_secure': settings.CSRF_COOKIE_SECURE,
     'secure_hsts_seconds': settings.SECURE_HSTS_SECONDS,
@@ -46,7 +48,7 @@ print(json.dumps({
         environment.update(
             {
                 'DJANGO_DEBUG': '0',
-                'DJANGO_SECRET_KEY': 'release-contract-test-secret',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
                 'DJANGO_ALLOWED_HOSTS': 'release.example',
                 'DJANGO_SECURE_SSL_REDIRECT': '1',
                 'DJANGO_SESSION_COOKIE_SECURE': '1',
@@ -56,6 +58,7 @@ print(json.dumps({
                 'DJANGO_SECURE_HSTS_PRELOAD': '1',
             }
         )
+        environment.pop('DJANGO_TRUST_X_FORWARDED_PROTO', None)
 
         result = subprocess.run(
             [sys.executable, '-c', probe],
@@ -71,6 +74,7 @@ print(json.dumps({
         self.assertEqual(contract['debug'], False)
         self.assertEqual(contract['allowed_hosts'], ['release.example'])
         self.assertTrue(contract['secure_ssl_redirect'])
+        self.assertIsNone(contract['secure_proxy_ssl_header'])
         self.assertTrue(contract['session_cookie_secure'])
         self.assertTrue(contract['csrf_cookie_secure'])
         self.assertEqual(contract['secure_hsts_seconds'], 31536000)

@@ -29,11 +29,11 @@ test('mobile menu handles Escape on the trigger and keeps submenu aria state ind
   )
 })
 
-test('product catalog inquiry actions meet the mobile touch target baseline', () => {
+test('product catalog cards keep full-card keyboard activation on mobile', () => {
   assert.match(
     productSource,
-    /@media\s*\(max-width:\s*900px\)[\s\S]*?\.product-catalog-action\s*\{[\s\S]*?min-height:\s*44px\s*;/,
-    'product catalog actions need a 44px minimum height on mobile',
+    /@keydown\.enter\.self\.prevent="openProductDetail\(product\)"/,
+    'product cards must remain keyboard-operable after the redundant in-card content is removed',
   )
 })
 

@@ -2,14 +2,17 @@ from django.contrib import admin
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.utils.html import format_html
 
+from .audit import changed_field_names, record_cms_change
 from .cms_permissions import allowed_status_choices, can_publish, has_model_permission
 from .models import (
     ApplicationScenario,
     CategoryProduct,
+    CmsChangeLog,
     CompanyHighlight,
     CompanyProfile,
     ContactInquiry,
     Honor,
+    HomepageScreen,
     News,
     PageSection,
     Product,
@@ -21,6 +24,33 @@ from .models import (
 
 
 class CmsAdminMixin:
+    def save_model(self, request, obj, form, change):
+        previous = None
+        if change and obj.pk:
+            previous = self.model.objects.filter(pk=obj.pk).first()
+        changed_fields = changed_field_names(obj, previous)
+        super().save_model(request, obj, form, change)
+        record_cms_change(request, obj, 'change' if change else 'create', changed_fields)
+
+    def delete_model(self, request, obj):
+        record_cms_change(request, obj, 'delete', changed_field_names(obj))
+        super().delete_model(request, obj)
+
+    def save_formset(self, request, form, formset, change):
+        instances = formset.save(commit=False)
+        deleted_objects = list(formset.deleted_objects)
+        for obj in deleted_objects:
+            record_cms_change(request, obj, 'delete', changed_field_names(obj))
+            obj.delete()
+        for instance in instances:
+            previous = None
+            if instance.pk:
+                previous = type(instance).objects.filter(pk=instance.pk).first()
+            changed_fields = changed_field_names(instance, previous)
+            instance.save()
+            record_cms_change(request, instance, 'change' if previous else 'create', changed_fields)
+        formset.save_m2m()
+
     def get_readonly_fields(self, request, obj=None):
         readonly_fields = super().get_readonly_fields(request, obj)
         if isinstance(readonly_fields, str):
@@ -199,12 +229,30 @@ class NewsAdmin(CmsAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(CompanyProfile)
-class CompanyProfileAdmin(ReadOnlyAdminMixin, CmsAdminMixin, admin.ModelAdmin):
+class CompanyProfileAdmin(CmsAdminMixin, admin.ModelAdmin):
     list_display = ('key', 'name', 'hotline', 'email', 'updated_at')
     list_filter = ('updated_at',)
     search_fields = ('key', 'name', 'english_name', 'address', 'hotline', 'email')
     ordering = ('-updated_at',)
     inlines = (CompanyHighlightInline,)
+
+
+@admin.register(CmsChangeLog)
+class CmsChangeLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'model_label', 'object_id', 'action', 'operator')
+    list_filter = ('model_label', 'action', 'created_at')
+    search_fields = ('model_label', 'object_id', 'object_repr', 'operator__username')
+    ordering = ('-created_at', '-pk')
+    readonly_fields = tuple(field.name for field in CmsChangeLog._meta.fields)
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(CompanyHighlight)
@@ -326,3 +374,27 @@ class PageSectionAdmin(CmsAdminMixin, admin.ModelAdmin):
     list_filter = ('page_key', 'status')
     search_fields = ('section_key', 'title', 'subtitle', 'body')
     ordering = ('page_key', 'sort_order', 'pk')
+
+
+@admin.register(HomepageScreen)
+class HomepageScreenAdmin(CmsAdminMixin, admin.ModelAdmin):
+    list_display = (
+        'key',
+        'title',
+        'label',
+        'image_thumbnail',
+        'is_visible',
+        'status',
+        'sort_order',
+        'desktop_height_vh',
+        'mobile_height_vh',
+        'container_mode',
+        'updated_at',
+    )
+    list_filter = ('status', 'is_visible', 'container_mode')
+    search_fields = ('key', 'title', 'label', 'legacy_background_path')
+    ordering = ('sort_order', 'pk')
+
+    @admin.display(description='背景缩略图', ordering='background_image')
+    def image_thumbnail(self, obj):
+        return super().image_thumbnail(obj)

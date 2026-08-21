@@ -23,14 +23,14 @@ function mobileRedesignSource() {
 }
 
 describe('mobile site redesign', () => {
-  it('keeps native free scrolling on desktop and mobile', () => {
+  it('keeps native scrolling while limiting snap to homepage content screens', () => {
     assert.doesNotMatch(appSource, /function usesDesktopScreenScroll/)
     assert.doesNotMatch(appSource, /function handleHomeWheel/)
     assert.doesNotMatch(appSource, /function handleBranchWheel/)
     assert.doesNotMatch(appSource, /addEventListener\(['"]wheel['"]/)
     assert.doesNotMatch(appSource, /home-scroll-lock|branch-scroll-lock/)
     assert.doesNotMatch(styleSource, /scroll-snap-type:\s*y\s+mandatory/)
-    assert.doesNotMatch(styleSource, /scroll-snap-align:\s*start/)
+    assert.match(styleSource, /html\.home-scroll-snap\s+\.home-main\s*>\s*\.home-screen:not\(\.hero-stage\)\s*\{[^}]*scroll-snap-align:\s*start/s)
     assert.doesNotMatch(contactSource, /scroll-snap-align:\s*start/)
   })
 

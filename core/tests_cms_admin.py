@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 from django.contrib import admin
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.test import RequestFactory, TestCase
@@ -8,10 +9,12 @@ from django.test import RequestFactory, TestCase
 from .models import (
     ApplicationScenario,
     CategoryProduct,
+    CmsChangeLog,
     CompanyHighlight,
     CompanyProfile,
     ContactInquiry,
     Honor,
+    HomepageScreen,
     News,
     PageSection,
     Product,
@@ -40,6 +43,7 @@ CMS_MODELS = (
     CategoryProduct,
     Honor,
     PageSection,
+    HomepageScreen,
     News,
     ContactInquiry,
 )
@@ -51,6 +55,7 @@ PRIMARY_MENU_MODELS = (
     ApplicationScenario,
     Honor,
     PageSection,
+    HomepageScreen,
     News,
     ContactInquiry,
 )
@@ -80,6 +85,7 @@ PUBLISHABLE_MODELS = (
     Honor,
     PageSection,
     News,
+    HomepageScreen,
 )
 
 KEY_MODELS = (
@@ -88,6 +94,7 @@ KEY_MODELS = (
     Product,
     ProductCategory,
     Honor,
+    HomepageScreen,
 )
 
 
@@ -203,6 +210,32 @@ class CmsAdminTests(TestCase):
                 self.assertFalse(model_admin.has_change_permission(request))
                 self.assertFalse(model_admin.has_delete_permission(request))
 
+    def test_company_profile_admin_follows_existing_model_permissions_for_staff(self):
+        editor_permissions = {
+            'core.add_companyprofile',
+            'core.change_companyprofile',
+        }
+        editor_request = self.request_for(StubUser(editor_permissions))
+        profile_admin = self.admin_for(CompanyProfile)
+
+        self.assertTrue(profile_admin.has_add_permission(editor_request))
+        self.assertTrue(profile_admin.has_change_permission(editor_request))
+        self.assertFalse(profile_admin.has_delete_permission(editor_request))
+
+        publisher_request = self.request_for(
+            StubUser(editor_permissions | {'core.delete_companyprofile'})
+        )
+        self.assertTrue(profile_admin.has_add_permission(publisher_request))
+        self.assertTrue(profile_admin.has_change_permission(publisher_request))
+        self.assertTrue(profile_admin.has_delete_permission(publisher_request))
+
+    def test_company_profile_editor_does_not_receive_a_publish_permission(self):
+        editor = StubUser({
+            'core.add_companyprofile',
+            'core.change_companyprofile',
+        })
+        self.assertFalse(can_publish(editor, CompanyProfile))
+
     def test_all_concrete_cms_models_are_registered_with_admin_controls(self):
         for model in CMS_MODELS:
             with self.subTest(model=model.__name__):
@@ -313,6 +346,7 @@ class CmsAdminTests(TestCase):
             ProductCategory: {'created_at', 'updated_at'},
             Honor: {'created_at', 'updated_at'},
             PageSection: {'created_at', 'updated_at'},
+            HomepageScreen: {'created_at', 'updated_at'},
             News: {'created_at', 'updated_at'},
             ContactInquiry: {'created_at'},
         }
@@ -334,7 +368,7 @@ class CmsAdminTests(TestCase):
                 self.assertTrue(child_models.issubset(inline_models))
 
     def test_image_admins_expose_thumbnail_columns(self):
-        for model in (ApplicationScenario, Product, Honor, PageSection, News):
+        for model in (ApplicationScenario, Product, Honor, PageSection, HomepageScreen, News):
             with self.subTest(model=model.__name__):
                 self.assertIn('image_thumbnail', self.admin_for(model).list_display)
 
@@ -346,6 +380,45 @@ class CmsAdminTests(TestCase):
         thumbnail = news_admin.image_thumbnail(news)
         self.assertIn('<img', str(thumbnail))
         self.assertIn('news/headline.png', str(thumbnail))
+
+    def test_homepage_screen_admin_exposes_cms_controls_and_background_thumbnail(self):
+        homepage_admin = self.admin_for(HomepageScreen)
+
+        self.assertEqual(
+            homepage_admin.list_display,
+            (
+                'key',
+                'title',
+                'label',
+                'image_thumbnail',
+                'is_visible',
+                'status',
+                'sort_order',
+                'desktop_height_vh',
+                'mobile_height_vh',
+                'container_mode',
+                'updated_at',
+            ),
+        )
+        self.assertEqual(
+            homepage_admin.list_filter,
+            ('status', 'is_visible', 'container_mode'),
+        )
+        self.assertEqual(
+            homepage_admin.search_fields,
+            ('key', 'title', 'label', 'legacy_background_path'),
+        )
+        self.assertEqual(homepage_admin.ordering, ('sort_order', 'pk'))
+
+        screen = HomepageScreen(
+            key='about',
+            title='关于我们',
+            legacy_background_path='/cable-assets/about-background-v1.png',
+        )
+        self.assertIn(
+            '/cable-assets/about-background-v1.png',
+            str(homepage_admin.image_thumbnail(screen)),
+        )
 
     def test_existing_contact_and_news_admin_contracts_remain(self):
         contact_admin = self.admin_for(ContactInquiry)
@@ -361,3 +434,45 @@ class CmsAdminTests(TestCase):
         self.assertEqual(news_admin.search_fields, ('title', 'summary'))
         self.assertEqual(news_admin.readonly_fields, ('created_at', 'updated_at'))
         self.assertEqual(news_admin.ordering, ('-is_featured', 'sort_order', '-published_at'))
+
+    def test_cms_change_log_is_registered_and_immutable_in_admin(self):
+        log_admin = self.admin_for(CmsChangeLog)
+        request = self.request_for(StubUser(is_superuser=True))
+
+        self.assertFalse(log_admin.has_add_permission(request))
+        self.assertFalse(log_admin.has_change_permission(request))
+        self.assertFalse(log_admin.has_delete_permission(request))
+        self.assertEqual(
+            set(log_admin.readonly_fields),
+            {field.name for field in CmsChangeLog._meta.fields},
+        )
+
+    def test_cms_admin_records_operator_action_object_and_summary(self):
+        user_model = get_user_model()
+        user = user_model.objects.create_user(username='cms-auditor', password='not-used')
+        request = self.request_for(user)
+        profile_admin = self.admin_for(CompanyProfile)
+        CompanyProfile.objects.filter(key='main').delete()
+        profile = CompanyProfile(key='main', name='初始名称')
+
+        profile_admin.save_model(request, profile, form=None, change=False)
+
+        created_log = CmsChangeLog.objects.get()
+        self.assertEqual(created_log.model_label, 'core.companyprofile')
+        self.assertEqual(created_log.object_id, str(profile.pk))
+        self.assertEqual(created_log.action, 'create')
+        self.assertEqual(created_log.operator_id, user.pk)
+        self.assertIn('name', created_log.summary['changed_fields'])
+        self.assertTrue(created_log.created_at)
+
+        profile.name = '更新后的名称'
+        profile_admin.save_model(request, profile, form=None, change=True)
+        changed_log = CmsChangeLog.objects.order_by('-created_at', '-pk').first()
+        self.assertEqual(changed_log.action, 'change')
+        self.assertEqual(changed_log.summary, {'changed_fields': ['name']})
+
+        profile_id = profile.pk
+        profile_admin.delete_model(request, profile)
+        deleted_log = CmsChangeLog.objects.order_by('-created_at', '-pk').first()
+        self.assertEqual(deleted_log.action, 'delete')
+        self.assertEqual(deleted_log.object_id, str(profile_id))

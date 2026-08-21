@@ -95,7 +95,7 @@ PRODUCT_CATALOG = (
     {
         'key': '10kv-power-cable',
         'title': '10KV电力电缆',
-        'voltage': '6/10kV',
+        'voltage': '8.7/15kV',
         'image': '/cable-assets/products/10KV三芯电力电缆.jpg?v=20260811-5',
         'tags': ('交联聚乙烯绝缘', '输配电主干', '工程常备'),
         'scenario_keys': ('power-transmission-projects',),

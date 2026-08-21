@@ -10,6 +10,9 @@ from django.core import management
 from django.test import SimpleTestCase
 
 
+VALID_RELEASE_SECRET_KEY = 'release-test-secret-key-' + 'x' * 26
+
+
 class ProductionConfigurationTests(SimpleTestCase):
     def run_settings_probe(self, extra_environment=None, remove_environment=()):
         environment = os.environ.copy()
@@ -28,7 +31,14 @@ class ProductionConfigurationTests(SimpleTestCase):
                     '"debug": settings.DEBUG, '
                     '"static_root": str(settings.STATIC_ROOT), '
                     '"static_url": settings.STATIC_URL, '
-                    '"middleware": list(settings.MIDDLEWARE)'
+                    '"middleware": list(settings.MIDDLEWARE), '
+                    '"x_frame_options": settings.X_FRAME_OPTIONS, '
+                    '"secure_proxy_ssl_header": settings.SECURE_PROXY_SSL_HEADER, '
+                    '"database_engine": settings.DATABASES["default"]["ENGINE"], '
+                    '"database_name": str(settings.DATABASES["default"]["NAME"]), '
+                    '"database_user": settings.DATABASES["default"].get("USER", ""), '
+                    '"database_host": settings.DATABASES["default"].get("HOST", ""), '
+                    '"database_port": settings.DATABASES["default"].get("PORT", "")'
                     '}))'
                 ),
             ],
@@ -45,7 +55,7 @@ class ProductionConfigurationTests(SimpleTestCase):
             with self.subTest(missing_key=missing_key):
                 environment = {
                     **base_environment,
-                    'DJANGO_SECRET_KEY': 'a-long-release-test-secret-key-1234567890',
+                    'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
                     'DJANGO_ALLOWED_HOSTS': 'release.example',
                 }
                 environment.pop(missing_key)
@@ -74,11 +84,82 @@ class ProductionConfigurationTests(SimpleTestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('DJANGO_SECRET_KEY', result.stderr)
 
+    def test_production_settings_fail_closed_for_short_secret_key(self):
+        result = self.run_settings_probe(
+            {
+                'DJANGO_DEBUG': '0',
+                'DJANGO_SECRET_KEY': 'x' * 49,
+                'DJANGO_ALLOWED_HOSTS': 'release.example',
+            },
+            remove_environment=('DJANGO_DEBUG', 'DJANGO_SECRET_KEY', 'DJANGO_ALLOWED_HOSTS'),
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('at least 50 characters', result.stderr)
+
+    def test_forwarded_proto_trust_is_disabled_without_explicit_environment_flag(self):
+        result = self.run_settings_probe(
+            {
+                'DJANGO_DEBUG': '0',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
+                'DJANGO_ALLOWED_HOSTS': 'release.example',
+            },
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_TRUST_X_FORWARDED_PROTO',
+            ),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        contract = json.loads(result.stdout)
+        self.assertIsNone(contract['secure_proxy_ssl_header'])
+
+    def test_development_settings_keep_forwarded_proto_trust_disabled_by_default(self):
+        result = self.run_settings_probe(
+            {'DJANGO_DEBUG': '1'},
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_TRUST_X_FORWARDED_PROTO',
+            ),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        contract = json.loads(result.stdout)
+        self.assertTrue(contract['debug'])
+        self.assertIsNone(contract['secure_proxy_ssl_header'])
+
+    def test_forwarded_proto_trust_can_be_enabled_explicitly(self):
+        result = self.run_settings_probe(
+            {
+                'DJANGO_DEBUG': '0',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
+                'DJANGO_ALLOWED_HOSTS': 'release.example',
+                'DJANGO_TRUST_X_FORWARDED_PROTO': '1',
+            },
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_TRUST_X_FORWARDED_PROTO',
+            ),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        contract = json.loads(result.stdout)
+        self.assertEqual(
+            contract['secure_proxy_ssl_header'],
+            ['HTTP_X_FORWARDED_PROTO', 'https'],
+        )
+
     def test_production_settings_expose_static_root_and_runtime_xframe_middleware(self):
         result = self.run_settings_probe(
             {
                 'DJANGO_DEBUG': '0',
-                'DJANGO_SECRET_KEY': 'a-long-release-test-secret-key-1234567890',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
                 'DJANGO_ALLOWED_HOSTS': 'release.example',
             },
             remove_environment=('DJANGO_DEBUG', 'DJANGO_SECRET_KEY', 'DJANGO_ALLOWED_HOSTS'),
@@ -96,6 +177,7 @@ class ProductionConfigurationTests(SimpleTestCase):
             'django.middleware.clickjacking.XFrameOptionsMiddleware',
             contract['middleware'],
         )
+        self.assertEqual(contract['x_frame_options'], 'SAMEORIGIN')
 
     def test_collectstatic_dry_run_has_a_configured_static_root(self):
         output = StringIO()
@@ -109,3 +191,89 @@ class ProductionConfigurationTests(SimpleTestCase):
 
         self.assertTrue(settings.STATIC_ROOT)
         self.assertTrue(Path(settings.STATIC_ROOT).is_absolute())
+
+    def test_mysql_database_configuration_reads_environment_variables(self):
+        result = self.run_settings_probe(
+            {
+                'DJANGO_DEBUG': '0',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
+                'DJANGO_ALLOWED_HOSTS': 'release.example',
+                'DJANGO_DB_ENGINE': 'mysql',
+                'DJANGO_DB_NAME': 'huanghe_release',
+                'DJANGO_DB_USER': 'huanghe_app',
+                'DJANGO_DB_PASSWORD': 'not-a-real-password',
+                'DJANGO_DB_HOST': 'db.example.internal',
+                'DJANGO_DB_PORT': '3306',
+            },
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_DB_ENGINE',
+                'DJANGO_DB_NAME',
+                'DJANGO_DB_USER',
+                'DJANGO_DB_PASSWORD',
+                'DJANGO_DB_HOST',
+                'DJANGO_DB_PORT',
+            ),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        contract = json.loads(result.stdout)
+        self.assertEqual(contract['database_engine'], 'django.db.backends.mysql')
+        self.assertEqual(contract['database_name'], 'huanghe_release')
+        self.assertEqual(contract['database_user'], 'huanghe_app')
+        self.assertEqual(contract['database_host'], 'db.example.internal')
+        self.assertEqual(contract['database_port'], '3306')
+
+    def test_mysql_database_configuration_fails_closed_for_missing_credentials(self):
+        result = self.run_settings_probe(
+            {
+                'DJANGO_DEBUG': '0',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
+                'DJANGO_ALLOWED_HOSTS': 'release.example',
+                'DJANGO_DB_ENGINE': 'mysql',
+                'DJANGO_DB_NAME': 'huanghe_release',
+                'DJANGO_DB_USER': 'huanghe_app',
+                'DJANGO_DB_HOST': 'db.example.internal',
+                'DJANGO_DB_PORT': '3306',
+            },
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_DB_ENGINE',
+                'DJANGO_DB_NAME',
+                'DJANGO_DB_USER',
+                'DJANGO_DB_PASSWORD',
+                'DJANGO_DB_HOST',
+                'DJANGO_DB_PORT',
+            ),
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('DJANGO_DB_PASSWORD', result.stderr)
+
+    def test_database_configuration_rejects_unknown_engine(self):
+        result = self.run_settings_probe(
+            {
+                'DJANGO_DEBUG': '0',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
+                'DJANGO_ALLOWED_HOSTS': 'release.example',
+                'DJANGO_DB_ENGINE': 'oracle',
+            },
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_DB_ENGINE',
+                'DJANGO_DB_NAME',
+                'DJANGO_DB_USER',
+                'DJANGO_DB_PASSWORD',
+                'DJANGO_DB_HOST',
+                'DJANGO_DB_PORT',
+            ),
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('DJANGO_DB_ENGINE', result.stderr)

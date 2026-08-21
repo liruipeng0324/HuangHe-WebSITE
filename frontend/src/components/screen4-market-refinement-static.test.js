@@ -50,7 +50,11 @@ describe('screen 4 visual refinement', () => {
     assert.match(styleSource, /\.market-map-canvas\s*\{[^}]*height:\s*min\(72vh,\s*560px\)[^}]*justify-content:\s*center/s)
     assert.match(styleSource, /\.market-network-heading h2\s*\{[^}]*color:\s*var\(--hh-blue-500\)[^}]*font-size:\s*clamp\(36px,\s*2\.4vw,\s*46px\)/s)
     assert.match(styleSource, /\.market-fact strong\s*\{[^}]*color:\s*var\(--hh-text-primary\)/s)
-    assert.match(styleSource, /\.market-map-approval\s*\{[^}]*text-align:\s*left/s)
+    assert.match(styleSource, /\.market-map-approval\s*\{[^}]*text-align:\s*center/s)
+    assert.match(
+      styleSource,
+      /\.home-main\s*>\s*\.market-network\s+\.market-map-approval\s*\{[^}]*width:\s*fit-content[^}]*margin:\s*8px auto 0[^}]*text-align:\s*center/s,
+    )
     assert.match(styleSource, /\.market-facts\s*\{[^}]*border-top:/s)
     assert.doesNotMatch(styleSource, /\.market-facts\s*\{[^}]*border-left:/s)
     assert.doesNotMatch(styleSource, /\.market-fact\s*\{[^}]*background:/s)
@@ -59,13 +63,28 @@ describe('screen 4 visual refinement', () => {
   it('keeps both actions readable and complete in the viewport', () => {
     assert.match(styleSource, /\.market-primary-action\s*\{[^}]*color:\s*#fff[^}]*background:\s*var\(--hh-blue-500\)/s)
     assert.match(styleSource, /\.market-secondary-action\s*\{[^}]*color:\s*var\(--hh-text-primary\)[^}]*border:/s)
+    assert.match(
+      styleSource,
+      /@media\s*\(min-width:\s*701px\)[\s\S]*?\.home-main\s*>\s*\.market-network\s+\.market-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s,
+    )
     assert.match(styleSource, /\.market-network-layout\s*\{[^}]*transform:\s*translateY\(-10px\)/s)
   })
 
-  it('centers the map at rest and enlarges it within the left half when the screen enters view', () => {
+  it('centers the map at rest and keeps its homepage desktop scale restrained', () => {
     assert.match(styleSource, /\.market-map-panel\s*\{[^}]*transform-origin:\s*center center[^}]*transition:\s*transform 420ms cubic-bezier\(0\.16,\s*1,\s*0\.3,\s*1\)/s)
     assert.match(styleSource, /\.market-map-canvas\s*\{[^}]*justify-content:\s*center/s)
-    assert.match(styleSource, /@media\s*\(min-width:\s*901px\)[\s\S]*\.market-network--active \.market-map-panel\s*\{[^}]*transform:\s*scale\(1\.26\)/s)
+    assert.match(styleSource, /@media\s*\(min-width:\s*1101px\)[\s\S]*\.home-main\s*>\s*\.market-network\s+\.market-map-panel\s*\{[^}]*transform:\s*scale\(1\.02\)/s)
+  })
+
+  it('keeps the standard-map approval number visible below the scaled map', () => {
+    assert.match(
+      styleSource,
+      /@media\s*\(min-width:\s*1101px\)[\s\S]*?\.home-main\s*>\s*\.market-network\s+\.market-network-shell\s*\{[^}]*padding-bottom:\s*clamp\(44px,\s*4vw,\s*60px\)/s,
+    )
+    assert.match(
+      styleSource,
+      /\.home-main\s*>\s*\.market-network\s+\.market-map-approval\s*\{[^}]*position:\s*relative[^}]*z-index:\s*2/s,
+    )
   })
 
   it('turns the right side into an interactive market route console', () => {

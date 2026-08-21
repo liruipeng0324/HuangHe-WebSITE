@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.webServer>
+    <!-- Requires IIS URL Rewrite and Application Request Routing (ARR). -->
+    <!--
+      Django process contract: set DJANGO_SECURE_SSL_REDIRECT=1.
+      IIS terminates HTTPS and marks only HTTPS requests as
+      HTTP_X_FORWARDED_PROTO=https before proxying them to Waitress.
+    -->
+    <rewrite>
+      <rules>
+        <rule name="Static files" stopProcessing="true">
+          <match url="^static/(.*)" />
+          <action type="Rewrite" url="staticfiles/{R:1}" />
+        </rule>
+        <rule name="Cable assets" stopProcessing="true">
+          <match url="^cable-assets/(.*)" />
+          <action type="Rewrite" url="staticfiles/cable-assets/{R:1}" />
+        </rule>
+        <rule name="Media files" stopProcessing="true">
+          <match url="^media/(.*)" />
+          <action type="Rewrite" url="media/{R:1}" />
+        </rule>
+        <rule name="Django via Waitress" stopProcessing="true">
+          <match url="(.*)" />
+          <conditions>
+            <add input="{HTTPS}" pattern="^ON$" />
+          </conditions>
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:8000/{R:1}" />
+        </rule>
+        <rule name="Django via Waitress (HTTP fallback)" stopProcessing="true">
+          <match url="(.*)" />
+          <action type="Rewrite" url="http://127.0.0.1:8000/{R:1}" />
+        </rule>
+      </rules>
+    </rewrite>
+  </system.webServer>
+</configuration>

@@ -38,7 +38,7 @@ describe('footer social QR layout', () => {
     assert.doesNotMatch(source, /role="tab"/)
     assert.match(source, /footer-social-desktop/)
     assert.match(styles, /\.footer-social-desktop[\s\S]*display:\s*flex/)
-    assert.match(styles, /\.footer-social-desktop[\s\S]*max-height:\s*0/)
+    assert.match(styles, /\.footer-social-desktop[\s\S]*height:\s*0/)
     assert.doesNotMatch(styles, /\.footer-social-desktop\s*\{[^}]*position:\s*absolute/)
     assert.match(styles, /\.footer-social:hover \.footer-social-desktop[\s\S]*visibility:\s*visible/)
     assert.match(styles, /\.footer-social:focus-within \.footer-social-desktop[\s\S]*visibility:\s*visible/)

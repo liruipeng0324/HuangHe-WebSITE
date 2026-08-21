@@ -128,7 +128,8 @@ onBeforeUnmount(() => {
     :class="{ 'market-network--active': isActive, 'market-network--page': isMarketPage }"
     aria-labelledby="market-network-title"
   >
-    <div class="market-network-layout">
+    <div class="market-network-shell">
+      <div class="market-network-layout">
       <div class="market-map-panel">
         <div class="market-map-canvas">
           <div class="market-map-sheet" :class="{ 'market-map-sheet--ready': mapReady }">
@@ -220,6 +221,7 @@ onBeforeUnmount(() => {
           <a href="#partners">查看合作方式 <span>↓</span></a>
           <button type="button" @click="emit('open-inquiry')">提交项目需求 <span>→</span></button>
         </div>
+      </div>
       </div>
     </div>
   </section>

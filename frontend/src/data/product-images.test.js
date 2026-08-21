@@ -7,6 +7,7 @@ import { productCatalog } from './siteContent.js'
 const frontendRoot = path.resolve(import.meta.dirname, '..', '..')
 const productsRoot = path.join(frontendRoot, 'public', 'cable-assets', 'products')
 const homeProductGridPath = path.join(import.meta.dirname, '..', 'components', 'HomeProductGrid.vue')
+const siteContentPath = path.join(import.meta.dirname, 'siteContent.js')
 
 const productImageMap = {
   '10kv-power-cable': '/cable-assets/products/10KV三芯电力电缆.jpg?v=20260811-5',
@@ -65,7 +66,10 @@ describe('product image mapping', () => {
   })
 
   it('uses the refreshed images in the homepage product cards', () => {
-    const source = readFileSync(homeProductGridPath, 'utf8')
+    const source = readFileSync(siteContentPath, 'utf8')
+    const homeProductSource = readFileSync(homeProductGridPath, 'utf8')
+
+    assert.match(homeProductSource, /image:\s*product\.image/)
     for (const fileName of homeProductImages) {
       assert.match(source, new RegExp(fileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
     }

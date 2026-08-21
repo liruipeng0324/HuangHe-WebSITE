@@ -18,6 +18,10 @@ const props = defineProps({
     type: String,
     default: '/',
   },
+  transparentOverlay: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['open-inquiry'])
@@ -215,6 +219,8 @@ onBeforeUnmount(() => {
     :class="{
       'site-header--hero': activePath === '/',
       'site-header--page-hero': activePath !== '/',
+      'site-header--immersive': transparentOverlay,
+      'site-header--menu-open': menuOpen,
       'site-header--compact': compact,
       'site-header--expanding': expanding,
     }"
@@ -226,6 +232,7 @@ onBeforeUnmount(() => {
     <button
       ref="menuButtonRef"
       class="menu-button"
+      :class="{ open: menuOpen }"
       :aria-expanded="menuOpen"
       aria-controls="site-navigation"
       :aria-label="menuOpen ? '关闭主菜单' : '打开主菜单'"
@@ -332,3 +339,33 @@ onBeforeUnmount(() => {
     </nav>
   </header>
 </template>
+
+<style scoped>
+@media (max-width: 900px) {
+  .site-header--immersive:not(.site-header--menu-open) {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    border-bottom-color: rgba(255, 255, 255, .18) !important;
+    box-shadow: none !important;
+    color: #fff !important;
+  }
+
+  .site-header--immersive:not(.site-header--menu-open) .menu-button {
+    color: #fff !important;
+  }
+
+  .site-header--immersive:not(.site-header--menu-open) .menu-button i {
+    background: currentColor !important;
+  }
+
+  .site-header--immersive:not(.site-header--menu-open) :deep(.header-brand-mark img) {
+    filter: brightness(0) invert(1) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header {
+    transition: none !important;
+  }
+}
+</style>

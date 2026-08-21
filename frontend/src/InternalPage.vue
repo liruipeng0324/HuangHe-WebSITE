@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import AboutPage from './components/AboutPage.vue'
+import ApplicationScenarios from './components/ApplicationScenarios.vue'
 import HonorsPage from './components/HonorsPage.vue'
 import InquiryDrawer from './components/InquiryDrawer.vue'
 import MarketPartners from './components/MarketPartners.vue'
@@ -10,7 +11,6 @@ import NewsCenter from './components/news/NewsCenter.vue'
 import NewsDetail from './components/news/NewsDetail.vue'
 import PageHero from './components/PageHero.vue'
 import ProductSystem from './components/ProductSystem.vue'
-import ProductsHero from './components/ProductsHero.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import SiteHeader from './components/SiteHeader.vue'
 import { createGsapContext, gsap, scrollFadeInAll } from './animations/gsap.js'
@@ -31,6 +31,7 @@ const siteContent = useSiteContent()
 let ctx = null
 let newsAbortController = null
 const activeProductScenario = ref(new URLSearchParams(window.location.search).get('scenario') || '')
+const scenarioHeaderOverlay = ref(false)
 
 const quickInquiry = reactive({
   name: '',
@@ -468,10 +469,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="site-shell" :class="{ 'site-shell--honors': key === 'honors', 'site-shell--page-hero': true }">
-    <SiteHeader :active-path="currentPath" @open-inquiry="inquiryOpen = true" />
+    <SiteHeader :active-path="currentPath" :transparent-overlay="scenarioHeaderOverlay" @open-inquiry="inquiryOpen = true" />
 
     <main class="internal-page" :class="{ 'internal-page--products': key === 'products', 'internal-page--market': key === 'market', 'internal-page--news': key === 'news', 'internal-page--honors': key === 'honors' }">
-      <PageHero v-bind="navigationHero[key]" />
+      <PageHero v-if="key !== 'products'" v-bind="navigationHero[key]" />
       <AboutPage v-if="key === 'about'" />
       <HonorsPage v-else-if="key === 'honors'" @open-inquiry="inquiryOpen = true" />
 
@@ -706,10 +707,12 @@ onBeforeUnmount(() => {
         <MarketProjects />
       </template>
 
-      <ProductsHero
+      <ApplicationScenarios
         v-if="key === 'products'"
+        context="products"
         :active-scenario="activeProductScenario"
         @select-scenario="activeProductScenario = $event"
+        @overlay-change="scenarioHeaderOverlay = $event"
       />
 
       <ProductSystem

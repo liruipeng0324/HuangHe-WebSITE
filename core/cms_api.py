@@ -88,6 +88,20 @@ def _serialize_page_section(section):
     }
 
 
+def _serialize_homepage_screen(screen):
+    return {
+        'key': screen.key,
+        'title': screen.title or screen.label,
+        'isVisible': screen.is_visible,
+        'backgroundImage': resolve_image_url(screen),
+        'legacyBackgroundPath': screen.legacy_background_path,
+        'desktopHeightVh': screen.desktop_height_vh,
+        'mobileHeightVh': screen.mobile_height_vh,
+        'containerMode': screen.container_mode,
+        'sortOrder': screen.sort_order,
+    }
+
+
 def _isoformat(value):
     return value.isoformat() if value else ''
 
@@ -100,6 +114,7 @@ def build_site_content_payload():
     categories = content.categories
     honors = content.honors
     sections = content.page_sections
+    homepage_screens = content.homepage_screens
     scenario_product_keys = content.scenario_product_keys
     product_scenario_keys = content.product_scenario_keys
     category_product_keys = content.category_product_keys
@@ -115,6 +130,7 @@ def build_site_content_payload():
     updated_at_values.extend(category.updated_at for category in categories)
     updated_at_values.extend(honor.updated_at for honor in honors)
     updated_at_values.extend(section.updated_at for section in sections)
+    updated_at_values.extend(screen.updated_at for screen in homepage_screens)
 
     return {
         'schemaVersion': 1,
@@ -138,6 +154,7 @@ def build_site_content_payload():
         ],
         'honors': [_serialize_honor(honor) for honor in honors],
         'pageSections': page_sections,
+        'homepageScreens': [_serialize_homepage_screen(screen) for screen in homepage_screens],
     }
 
 

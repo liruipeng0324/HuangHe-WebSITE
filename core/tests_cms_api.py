@@ -1,9 +1,11 @@
+from datetime import timedelta
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from .models import (
     ApplicationScenario,
@@ -11,6 +13,7 @@ from .models import (
     CompanyHighlight,
     CompanyProfile,
     Honor,
+    HomepageScreen,
     PageSection,
     Product,
     ProductCategory,
@@ -32,6 +35,7 @@ class SiteContentApiTests(TestCase):
         ProductCategory.objects.all().delete()
         Honor.objects.all().delete()
         PageSection.objects.all().delete()
+        HomepageScreen.objects.all().delete()
         CompanyProfile.objects.all().delete()
         self.profile = CompanyProfile.objects.create(
             key='main',
@@ -59,11 +63,122 @@ class SiteContentApiTests(TestCase):
                 'productCategories',
                 'honors',
                 'pageSections',
+                'homepageScreens',
             },
         )
         self.assertEqual(payload['schemaVersion'], 1)
         self.assertTrue(payload['updatedAt'])
         self.assertEqual(payload['pageSections'], {'about': {}, 'market': {}, 'contact': {}})
+        self.assertEqual(payload['homepageScreens'], [])
+
+    def test_homepage_screens_return_stable_fields_legacy_background_and_visibility_filter(self):
+        first = HomepageScreen.objects.create(
+            key='about',
+            title='关于我们',
+            label='About Us',
+            status='published',
+            is_visible=True,
+            legacy_background_path='/cable-assets/about-background-v1.png',
+            desktop_height_vh=100,
+            mobile_height_vh=90,
+            container_mode='frame',
+            sort_order=10,
+        )
+        second = HomepageScreen.objects.create(
+            key='market-network',
+            title='市场网络',
+            status='published',
+            is_visible=True,
+            legacy_background_path='/cable-assets/market-network-background-v2.png',
+            sort_order=20,
+        )
+        HomepageScreen.objects.create(
+            key='hidden',
+            title='隐藏首页屏',
+            status='published',
+            is_visible=False,
+            sort_order=0,
+        )
+        HomepageScreen.objects.create(
+            key='draft',
+            title='草稿首页屏',
+            status='draft',
+            is_visible=True,
+            sort_order=0,
+        )
+
+        response = self.client.get('/api/site-content/')
+
+        self.assertEqual(response.status_code, 200)
+        screens = response.json()['homepageScreens']
+        self.assertEqual([item['key'] for item in screens], [first.key, second.key])
+        self.assertEqual(
+            set(screens[0]),
+            {
+                'key',
+                'title',
+                'isVisible',
+                'backgroundImage',
+                'legacyBackgroundPath',
+                'desktopHeightVh',
+                'mobileHeightVh',
+                'containerMode',
+                'sortOrder',
+            },
+        )
+        self.assertEqual(screens[0]['title'], '关于我们')
+        self.assertTrue(screens[0]['isVisible'])
+        self.assertEqual(
+            screens[0]['backgroundImage'],
+            '/cable-assets/about-background-v1.png',
+        )
+        self.assertEqual(
+            screens[0]['legacyBackgroundPath'],
+            '/cable-assets/about-background-v1.png',
+        )
+        self.assertEqual(screens[0]['desktopHeightVh'], 100)
+        self.assertEqual(screens[0]['mobileHeightVh'], 90)
+        self.assertEqual(screens[0]['containerMode'], 'frame')
+        self.assertEqual(screens[0]['sortOrder'], 10)
+
+    @override_settings(MEDIA_URL='/media/')
+    def test_homepage_uploaded_background_wins_and_screen_update_changes_payload_version(self):
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            screen = HomepageScreen.objects.create(
+                key='about',
+                title='关于我们',
+                status='published',
+                is_visible=True,
+                background_image=SimpleUploadedFile(
+                    'new.png', b'image', content_type='image/png'
+                ),
+                legacy_background_path='/cable-assets/old.png',
+            )
+
+            first_response = self.client.get('/api/site-content/')
+            first_payload = first_response.json()
+            self.assertEqual(
+                first_payload['homepageScreens'][0]['backgroundImage'],
+                '/media/homepage/new.png',
+            )
+            self.assertEqual(
+                first_payload['homepageScreens'][0]['legacyBackgroundPath'],
+                '/cable-assets/old.png',
+            )
+
+            before = first_payload['updatedAt']
+            screen.title = '更新后的关于我们'
+            screen.save(update_fields=['title', 'updated_at'])
+
+            second_payload = self.client.get('/api/site-content/').json()
+            self.assertGreater(
+                timezone.datetime.fromisoformat(second_payload['updatedAt']),
+                timezone.datetime.fromisoformat(before),
+            )
+            self.assertEqual(
+                second_payload['homepageScreens'][0]['title'],
+                '更新后的关于我们',
+            )
 
     def test_company_profile_returns_complete_fields_and_active_highlights_in_order(self):
         CompanyHighlight.objects.create(company_profile=self.profile, label='第二亮点', sort_order=2)
@@ -85,6 +200,46 @@ class SiteContentApiTests(TestCase):
         self.assertEqual(payload['hotline'], '027-12345678')
         self.assertEqual(payload['email'], 'info@example.com')
         self.assertEqual(payload['highlights'], ['第一亮点', '第二亮点'])
+
+    def test_relationship_changes_update_site_content_version(self):
+        product = Product.objects.create(
+            key='versioned-product', title='版本产品', status='published'
+        )
+        scenario = ApplicationScenario.objects.create(
+            key='versioned-scenario', title='版本场景', status='published'
+        )
+        category = ProductCategory.objects.create(
+            key='versioned-category', title='版本分类', status='published'
+        )
+        old = timezone.now() - timedelta(days=1)
+
+        def reset_parent_versions():
+            for model in (
+                CompanyProfile,
+                Product,
+                ApplicationScenario,
+                ProductCategory,
+                Honor,
+                PageSection,
+            ):
+                model.objects.all().update(updated_at=old)
+
+        for create_relation in (
+            lambda: CompanyHighlight.objects.create(company_profile=self.profile, label='亮点'),
+            lambda: ProductTag.objects.create(product=product, label='标签'),
+            lambda: ProductFeature.objects.create(product=product, content='特点'),
+            lambda: ScenarioProduct.objects.create(scenario=scenario, product=product),
+            lambda: CategoryProduct.objects.create(category=category, product=product),
+        ):
+            reset_parent_versions()
+            before = timezone.datetime.fromisoformat(
+                self.client.get('/api/site-content/').json()['updatedAt']
+            )
+            create_relation()
+            after = timezone.datetime.fromisoformat(
+                self.client.get('/api/site-content/').json()['updatedAt']
+            )
+            self.assertGreater(after, before)
 
     def test_product_returns_complete_fields_and_stable_order(self):
         first = Product.objects.create(

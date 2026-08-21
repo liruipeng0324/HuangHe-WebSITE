@@ -174,6 +174,21 @@ PowerShell 输出曾出现乱码，但当前源码扫描没有发现同类残留
   - `docs/superpowers/plans/2026-08-11-website-content-cms.md`
   - `.superpowers/sdd/cms-final-qa-report.md`
 
+## 11. 后端维护约定
+
+- CMS 查询和图片 URL 解析位于 `core/services/content_query.py`、`core/services/image_url.py`；`core/cms_api.py` 保持 API 入口和序列化契约。
+- 内容初始化使用管理命令：
+
+```powershell
+.\.venv\Scripts\python.exe manage.py seed_site_content
+.\.venv\Scripts\python.exe manage.py seed_site_content --fill-empty
+.\.venv\Scripts\python.exe manage.py seed_site_content --replace
+```
+
+- 默认模式只创建缺失记录；`--fill-empty` 只填充空字段；`--replace` 才覆盖冻结种子字段。三种模式都不删除记录、媒体或用户。
+- 后台主菜单只展示主要内容入口；产品标签、产品特点、场景/分类关联和公司亮点通过父对象内联维护。
+- 普通内容人员对 `CompanyProfile` 和关联模型的独立后台 URL 为只读；父对象内联编辑依据父模型权限控制。超级管理员保留完整独立管理权限。
+
 ## Release hardening handoff (2026-08-13)
 
 - Canonical contact email: `1084697549@qq.com`. The Django seed, CMS contact section, Vue shared fallback, and contact-page fallback must stay synchronized.

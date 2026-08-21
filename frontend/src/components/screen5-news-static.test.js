@@ -1,11 +1,12 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
 const component = readFileSync(path.join(root, 'components', 'NewsHighlights.vue'), 'utf8')
 const style = readFileSync(path.join(root, 'style.css'), 'utf8')
+const newsBackground = path.join(root, '..', 'public', 'cable-assets', 'news-events-background-v1.png')
 
 describe('screen 5 news and events', () => {
   it('loads shared news content and exposes a latest news feed', () => {
@@ -42,5 +43,11 @@ describe('screen 5 news and events', () => {
     assert.match(style, /\.news-desk-node/)
     assert.match(style, /prefers-reduced-motion/)
     assert.doesNotMatch(component, /index === 0 \? 'NEXT EVENT'/)
+  })
+  it('uses the generated background image behind the news and events content', () => {
+    assert.equal(existsSync(newsBackground), true)
+    assert.match(style, /background-image:[^;]*url\(['"]?\/cable-assets\/news-events-background-v1\.png/)
+    assert.match(style, /background-size:\s*cover/)
+    assert.match(style, /background-position:\s*center/)
   })
 })

@@ -18,6 +18,13 @@ describe('site content data', () => {
     }
   })
 
+  it('keeps the 10KV product voltage consistent across its card and detail copy', () => {
+    const product = productCatalog.find(({ key }) => key === '10kv-power-cable')
+
+    assert.equal(product.voltage, '8.7/15kV')
+    assert.match(product.specification, /额定电压 8\.7\/15kV/)
+  })
+
   it('defines exactly six scenarios with valid product references', () => {
     assert.deepEqual(applicationScenarios.map(({ key }) => key), scenarioKeys)
     assert.deepEqual(applicationScenarios.map(({ title }) => title), scenarioTitles)

@@ -18,6 +18,7 @@ const contentKeys = [
   'productCategories',
   'honors',
   'pageSections',
+  'homepageScreens',
 ]
 
 function createPayload(overrides = {}) {
@@ -30,6 +31,18 @@ function createPayload(overrides = {}) {
     productCategories: [{ key: 'cms-category', title: '后台分类', productKeys: [] }],
     honors: [{ key: 'cms-honor', title: '后台荣誉' }],
     pageSections: { about: {}, market: {}, contact: {} },
+    homepageScreens: [
+      {
+        key: 'about',
+        title: '关于我们',
+        isVisible: true,
+        backgroundImage: '/media/homepage/about.png',
+        desktopHeightVh: 100,
+        mobileHeightVh: 100,
+        containerMode: 'frame',
+        sortOrder: 10,
+      },
+    ],
     ...overrides,
   }
 }
@@ -61,6 +74,7 @@ describe('CMS site content loader', () => {
     assert.deepEqual(result.content.productCategories, payload.productCategories)
     assert.deepEqual(result.content.honors, payload.honors)
     assert.deepEqual(result.content.pageSections, payload.pageSections)
+    assert.deepEqual(result.content.homepageScreens, payload.homepageScreens)
   })
 
   it('preserves legal CMS empty arrays instead of restoring static collections', async () => {
@@ -96,6 +110,7 @@ describe('CMS site content loader', () => {
     assert.deepEqual(result.content.companyProfile, companyProfile)
     assert.deepEqual(result.content.productCategories, defaultSiteContent.productCategories)
     assert.deepEqual(result.content.pageSections, defaultSiteContent.pageSections)
+    assert.deepEqual(result.content.homepageScreens, defaultSiteContent.homepageScreens)
   })
 
   it('returns the complete static content shape for a non-2xx response', async () => {
@@ -147,6 +162,15 @@ describe('CMS site content loader', () => {
     assert.equal(result.source, 'fallback')
     assert.ok(result.error instanceof Error)
     assert.deepEqual(result.content.pageSections, { about: {}, market: {}, contact: {} })
+  })
+
+  it('keeps the default homepage screen configuration for legacy CMS payloads', async () => {
+    const payload = createPayload()
+    delete payload.homepageScreens
+    const result = await loadSiteContent(async () => createResponse(payload))
+
+    assert.equal(result.source, 'cms')
+    assert.deepEqual(result.content.homepageScreens, defaultSiteContent.homepageScreens)
   })
 
   it('shares one request promise across concurrent and repeated calls', async () => {

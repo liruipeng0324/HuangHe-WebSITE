@@ -3,12 +3,14 @@ import importlib
 from django.apps import apps as django_apps
 from django.test import TransactionTestCase
 
+from . import content_seed
 from .models import (
     ApplicationScenario,
     CategoryProduct,
     CompanyHighlight,
     CompanyProfile,
     Honor,
+    HomepageScreen,
     PageSection,
     Product,
     ProductCategory,
@@ -31,6 +33,7 @@ class CmsSeedMigrationTests(TransactionTestCase):
         CompanyProfile.objects.all().delete()
         Honor.objects.all().delete()
         PageSection.objects.all().delete()
+        HomepageScreen.objects.all().delete()
 
     @staticmethod
     def migration_module():
@@ -39,8 +42,24 @@ class CmsSeedMigrationTests(TransactionTestCase):
         except ModuleNotFoundError as error:
             raise AssertionError(f'CMS seed migration is missing: {error}') from error
 
+    @staticmethod
+    def homepage_migration_module():
+        try:
+            return importlib.import_module('core.migrations.0010_homepage_screen')
+        except ModuleNotFoundError as error:
+            raise AssertionError(f'HomepageScreen migration is missing: {error}') from error
+
     def run_seed(self):
         self.migration_module().seed_site_content(django_apps, None)
+
+    def run_homepage_seed(self):
+        self.homepage_migration_module().seed_homepage_screens(django_apps, None)
+
+    def test_runtime_homepage_seed_snapshot_matches_migration_snapshot(self):
+        self.assertEqual(
+            content_seed.HOMEPAGE_SCREENS,
+            self.homepage_migration_module().HOMEPAGE_SCREENS,
+        )
 
     @staticmethod
     def seeded_counts():
@@ -146,6 +165,90 @@ class CmsSeedMigrationTests(TransactionTestCase):
             operation
             for operation in self.migration_module().Migration.operations
             if isinstance(operation, migrations.RunPython)
+        )
+
+        self.assertIs(run_python.reverse_code, migrations.RunPython.noop)
+
+    def test_homepage_seed_creates_the_four_default_screens(self):
+        self.run_homepage_seed()
+
+        self.assertEqual(
+            list(
+                HomepageScreen.objects.order_by('sort_order', 'pk').values_list(
+                    'key',
+                    'title',
+                    'status',
+                    'is_visible',
+                    'legacy_background_path',
+                    'desktop_height_vh',
+                    'mobile_height_vh',
+                    'container_mode',
+                )
+            ),
+            [
+                (
+                    'about',
+                    '关于我们',
+                    'published',
+                    True,
+                    '/cable-assets/about-background-v1.png',
+                    100,
+                    100,
+                    'frame',
+                ),
+                (
+                    'application-scenarios',
+                    '应用场景',
+                    'published',
+                    True,
+                    '',
+                    100,
+                    100,
+                    'frame',
+                ),
+                (
+                    'market-network',
+                    '市场网络',
+                    'published',
+                    True,
+                    '/cable-assets/market-network-background-v2.png',
+                    100,
+                    100,
+                    'frame',
+                ),
+                (
+                    'news-events',
+                    '新闻动态',
+                    'published',
+                    True,
+                    '/cable-assets/news-events-background-v1.png',
+                    100,
+                    100,
+                    'frame',
+                ),
+            ],
+        )
+
+    def test_homepage_seed_is_idempotent_and_does_not_overwrite_manual_fields(self):
+        self.run_homepage_seed()
+        screen = HomepageScreen.objects.get(key='about')
+        screen.title = '人工维护标题'
+        screen.save(update_fields=['title'])
+
+        self.run_homepage_seed()
+
+        self.assertEqual(HomepageScreen.objects.count(), 4)
+        screen.refresh_from_db()
+        self.assertEqual(screen.title, '人工维护标题')
+
+    def test_homepage_seed_migration_reverse_is_a_noop(self):
+        from django.db import migrations
+
+        run_python = next(
+            operation
+            for operation in self.homepage_migration_module().Migration.operations
+            if isinstance(operation, migrations.RunPython)
+            and operation.code.__name__ == 'seed_homepage_screens'
         )
 
         self.assertIs(run_python.reverse_code, migrations.RunPython.noop)

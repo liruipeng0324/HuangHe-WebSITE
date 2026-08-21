@@ -8,6 +8,7 @@ const app = readFileSync(path.join(root, 'App.vue'), 'utf8')
 const internalPage = readFileSync(path.join(root, 'InternalPage.vue'), 'utf8')
 const pageHero = readFileSync(path.join(root, 'components', 'PageHero.vue'), 'utf8')
 const productsHero = readFileSync(path.join(root, 'components', 'ProductsHero.vue'), 'utf8')
+const applicationScenarios = readFileSync(path.join(root, 'components', 'ApplicationScenarios.vue'), 'utf8')
 const honorsPage = readFileSync(path.join(root, 'components', 'HonorsPage.vue'), 'utf8')
 
 function countHeadings(source, level) {
@@ -28,7 +29,7 @@ describe('Task 2 semantic and runtime regressions', () => {
     assert.equal(countHeadings(internalPage, 1), 0)
     assert.equal(countHeadings(productsHero, 1), 0)
     assert.equal(countHeadings(honorsPage, 1), 0)
-    assert.match(productsHero, /<h2 id="products-hero-title">应用场景<\/h2>/)
+    assert.match(applicationScenarios, /<h2 id="application-scenarios-title">\{\{ sectionTitle \}\}<\/h2>/)
     assert.match(honorsPage, /<h2 id="honors-qualifications-title">资质及荣誉<\/h2>/)
     assert.match(internalPage, /<h2 id="contact-title">联系我们<\/h2>/)
     assert.match(internalPage, /\.contact-page-heading h2[\s\S]*font-size:\s*clamp\(42px, 4vw, 56px\)/)
@@ -65,8 +66,8 @@ describe('Task 2 semantic and runtime regressions', () => {
     assert.match(honorsPage, /:aria-current="technologyStagePosition\(index\) === 'active' \? 'true' : undefined"/)
   })
 
-  it('keeps ProductsHero description motion on composited properties', () => {
-    const descriptionRule = cssRule(productsHero, '.products-hero-entry p')
+  it('keeps application scenario description motion on composited properties', () => {
+    const descriptionRule = cssRule(applicationScenarios, '.application-scenarios-entry-description')
     assert.match(descriptionRule, /position:\s*absolute/)
     assert.match(descriptionRule, /transform:/)
     assert.match(descriptionRule, /transition:[^;]*(?:opacity|transform)/)

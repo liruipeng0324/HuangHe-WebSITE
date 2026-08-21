@@ -13,7 +13,8 @@ describe('screen 4 market network', () => {
   it('replaces the homepage scenario grid with a dedicated market network', () => {
     assert.ok(existsSync(componentPath), 'MarketNetwork.vue must exist')
     assert.match(appSource, /import MarketNetwork from '\.\/components\/MarketNetwork\.vue'/)
-    assert.match(appSource, /<MarketNetwork @open-inquiry="inquiryOpen = true" \/>/)
+    assert.match(appSource, /'market-network': MarketNetwork/)
+    assert.match(appSource, /@open-inquiry="inquiryOpen = true"/)
     assert.doesNotMatch(appSource, /<ApplicationScenarios \/>/)
   })
 
@@ -70,7 +71,7 @@ describe('screen 4 market network', () => {
     assert.match(componentSource, /isActive\.value = false[\s\S]*entryTimeline\?\.pause\(0\)/)
     assert.match(componentSource, /'market-network--active': isActive/)
     assert.match(styleSource, /\.market-routes \.market-route-overseas\s*\{[^}]*opacity:\s*0/s)
-    assert.match(styleSource, /\.market-network--active \.market-map-panel\s*\{[^}]*transform:\s*scale\(1\.26\)/s)
+    assert.match(styleSource, /\.home-main\s*>\s*\.market-network\s+\.market-map-panel\s*\{[^}]*transform:\s*scale\(1\.02\)/s)
     assert.match(styleSource, /\.market-network--active \.market-route-overseas\s*\{[^}]*opacity:\s*1[^}]*animation:\s*market-route-draw/s)
     assert.match(styleSource, /@keyframes market-route-draw[\s\S]*stroke-dashoffset/s)
     assert.match(styleSource, /\.market-network--active \.market-route-node--overseas/)

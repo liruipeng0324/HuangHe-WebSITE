@@ -56,7 +56,7 @@ describe('task 7 motion, responsiveness, and accessibility pass', () => {
     const productGridSource = read(homeProductGridPath)
 
     assert.doesNotMatch(productGridSource, /String\(index \+ 1\)|padStart/)
-    assert.match(productGridSource, /<small>\{\{ use \}\}<\/small>/)
+    assert.match(productGridSource, /<small>\{\{ product\.use \}\}<\/small>/)
     assert.match(styleSource, /\.home-product-grid\s*\{[^}]*max-width:\s*1520px;[^}]*margin:\s*0 auto;/s)
     assert.match(styleSource, /\.home-product-card-copy small\s*\{[^}]*color:\s*var\(--hh-text-secondary\)/s)
     assert.match(styleSource, /\.home-product-card-copy span\s*\{[^}]*color:\s*var\(--hh-text-primary\)/s)

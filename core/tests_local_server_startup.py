@@ -84,6 +84,11 @@ class LocalServerProbeTests(unittest.TestCase):
 
 
 class LocalServerLauncherContractTests(unittest.TestCase):
+    def test_launcher_uses_ipv4_loopback_url(self):
+        launcher = LAUNCHER_SCRIPT.read_text(encoding="utf-8")
+
+        self.assertIn('set "SITE_URL=http://127.0.0.1:8000/"', launcher)
+
     def test_launcher_blocks_startup_when_probe_reports_occupied(self):
         launcher = LAUNCHER_SCRIPT.read_text(encoding="utf-8")
         probe_call = '"%SERVER_PROBE%" -Port %SERVER_PORT%'

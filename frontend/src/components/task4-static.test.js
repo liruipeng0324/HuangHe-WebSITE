@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const srcRoot = path.resolve(import.meta.dirname, '..')
 const appVuePath = path.join(srcRoot, 'App.vue')
+const publicRoot = path.resolve(srcRoot, '..', 'public')
 const stylePath = path.join(srcRoot, 'style.css')
 const themePath = path.join(srcRoot, 'theme.css')
 const brandStatsPath = path.join(import.meta.dirname, 'BrandStats.vue')
@@ -17,7 +18,8 @@ describe('task 4 homepage refresh', () => {
     const statsSource = read(brandStatsPath)
 
     assert.match(appSource, /BrandStats\.vue/)
-    assert.match(appSource, /<BrandStats/)
+    assert.match(appSource, /about: BrandStats/)
+    assert.match(appSource, /:is="screen\.component"/)
     assert.match(statsSource, /IntersectionObserver/)
     assert.match(statsSource, /prefersReducedMotion/)
     assert.match(statsSource, /if \(entry\.isIntersecting\) runAnimation\(\)/)
@@ -31,9 +33,11 @@ describe('task 4 homepage refresh', () => {
   it('uses only local cable assets for the new homepage visuals', () => {
     const appSource = read(appVuePath)
 
-    assert.match(appSource, /\/cable-assets\/hero-cable\.jpg/)
-    assert.match(appSource, /\/cable-assets\/workshop-floor\.jpg/)
+    assert.match(appSource, /\/cable-assets\/homepage-hero-company\.png/)
+    assert.match(appSource, /\/cable-assets\/homepage-hero-products\.png/)
     assert.match(appSource, /\/cable-assets\/power-grid\.jpg/)
+    assert.ok(existsSync(path.join(publicRoot, 'cable-assets', 'homepage-hero-company.png')))
+    assert.ok(existsSync(path.join(publicRoot, 'cable-assets', 'homepage-hero-products.png')))
     assert.doesNotMatch(appSource, /unsplash|hh1x\.com/)
   })
 

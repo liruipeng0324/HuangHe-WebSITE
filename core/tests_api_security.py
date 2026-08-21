@@ -1,6 +1,7 @@
 import json
 
 from django.contrib import admin
+from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 
 from .models import (
@@ -16,6 +17,10 @@ from .views import MAX_CONTACT_BODY_BYTES, contact_inquiry
 
 class ContactApiSecurityTests(TestCase):
     url = '/api/contact-inquiries/'
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
 
     def post_json(self, payload):
         return self.client.post(self.url, data=json.dumps(payload), content_type='application/json')
@@ -92,6 +97,43 @@ class ContactApiSecurityTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.json()), {'ok', 'id', 'message'})
 
+    def test_rejects_repeated_valid_submission_from_same_ip_without_duplicate_record(self):
+        payload = {'name': '测试客户', 'phone': '13800000000', 'message': '产品咨询'}
+
+        first = self.client.post(
+            self.url,
+            data=json.dumps(payload),
+            content_type='application/json',
+            REMOTE_ADDR='203.0.113.10',
+        )
+        second = self.client.post(
+            self.url,
+            data=json.dumps(payload),
+            content_type='application/json',
+            REMOTE_ADDR='203.0.113.10',
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+        self.assertEqual(second.json()['detail'], '提交过于频繁，请稍后再试。')
+
+    def test_invalid_submission_does_not_consume_valid_ip_slot(self):
+        invalid = self.client.post(
+            self.url,
+            data=json.dumps({'name': '', 'phone': '13800000000', 'message': 'm'}),
+            content_type='application/json',
+            REMOTE_ADDR='203.0.113.11',
+        )
+        valid = self.client.post(
+            self.url,
+            data=json.dumps({'name': '测试客户', 'phone': '13800000000', 'message': 'm'}),
+            content_type='application/json',
+            REMOTE_ADDR='203.0.113.11',
+        )
+
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(valid.status_code, 200)
+
     def test_public_api_method_and_not_found_errors_are_json(self):
         news_method = self.client.post('/api/news/', data={})
         self.assertEqual(news_method.status_code, 405)
@@ -111,7 +153,6 @@ class ContactApiSecurityTests(TestCase):
 
 class CmsRelationAdminSecurityTests(TestCase):
     relation_models = (
-        CompanyProfile,
         CompanyHighlight,
         ProductTag,
         ProductFeature,

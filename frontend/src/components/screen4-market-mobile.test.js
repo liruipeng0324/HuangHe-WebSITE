@@ -22,7 +22,7 @@ describe('screen 4 mobile market network', () => {
     assert.match(componentSource, /if \(prefersReducedMotion\(\)\)/)
     assert.match(styleSource, /@media \(prefers-reduced-motion:\s*reduce\)/)
     assert.match(mobileStyle, /html,[\s\S]*body\s*\{[\s\S]*overflow-x:\s*clip/)
-    assert.match(styleSource, /@media \(min-width:\s*901px\)[\s\S]*\.market-network--active \.market-map-panel\s*\{[^}]*transform:\s*scale\(1\.26\)/)
+    assert.match(styleSource, /@media \(min-width:\s*1101px\)[\s\S]*\.home-main\s*>\s*\.market-network\s+\.market-map-panel\s*\{[^}]*transform:\s*scale\(1\.02\)/)
   })
 
 })
