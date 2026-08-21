@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { createGsapContext, gsap, prefersReducedMotion, scrollFadeInAll } from '../animations/gsap.js'
+import { createGsapContext, gsap, prefersReducedMotion } from '../animations/gsap.js'
 import { useSiteContent } from '../composables/useSiteContent.js'
 import CompanyTimeline from './CompanyTimeline.vue'
 import OrganizationChart from './OrganizationChart.vue'
@@ -81,21 +81,63 @@ function handleSectionNavigation(event, item) {
   })
 }
 
+function setupAboutSectionReveal() {
+  const sections = rootEl.value?.querySelectorAll('.about-editorial-section') || []
+
+  sections.forEach((section) => {
+    const revealTargets = [...section.querySelectorAll('[data-about-reveal]')]
+      .filter((target) => !target.closest('[hidden]') && getComputedStyle(target).display !== 'none')
+    if (!revealTargets.length) return
+
+    if (prefersReducedMotion()) {
+      gsap.set(revealTargets, { autoAlpha: 1, x: 0, y: 0 })
+      return
+    }
+
+    const mediaTargets = revealTargets.filter((target) => (
+      target.dataset.aboutRevealDirection === 'right'
+    ))
+    const copyTargets = revealTargets.filter((target) => !mediaTargets.includes(target))
+    const sectionTimeline = gsap.timeline({
+      defaults: { ease: 'power3.out' },
+      scrollTrigger: {
+        trigger: section,
+        start: 'top 82%',
+        once: true,
+      },
+    })
+
+    if (copyTargets.length) {
+      sectionTimeline.fromTo(
+        copyTargets,
+        { autoAlpha: 0, y: 30 },
+        { autoAlpha: 1, y: 0, duration: 0.58, stagger: 0.08 },
+        0,
+      )
+    }
+
+    if (mediaTargets.length) {
+      sectionTimeline.fromTo(
+        mediaTargets,
+        { autoAlpha: 0, x: 48 },
+        { autoAlpha: 1, x: 0, duration: 0.68 },
+        0.08,
+      )
+    }
+  })
+}
+
 onMounted(async () => {
   mobileAboutMedia = window.matchMedia('(max-width: 900px)')
   isMobileViewport.value = mobileAboutMedia.matches
   mobileAboutMedia.addEventListener('change', syncMobileViewport)
   window.addEventListener('hashchange', syncActiveSectionFromHash)
 
+  await nextTick()
   ctx = createGsapContext(rootEl.value, () => {
-    scrollFadeInAll(
-      '.about-editorial-section [data-about-reveal]',
-      rootEl.value,
-      { fromY: 16, stagger: 0.08, start: 'top 88%' },
-    )
+    setupAboutSectionReveal()
   })
 
-  await nextTick()
   const sections = sectionNavigation
     .map((item) => document.getElementById(item.id))
     .filter(Boolean)
@@ -122,7 +164,7 @@ onMounted(async () => {
       window.requestAnimationFrame(() => {
         const targetSection = document.getElementById(sectionIdFromHash())
         if (targetSection) {
-          gsap.set(targetSection.querySelectorAll('[data-about-reveal]'), { opacity: 1, y: 0 })
+          gsap.set(targetSection.querySelectorAll('[data-about-reveal]'), { autoAlpha: 1, x: 0, y: 0 })
           targetSection.scrollIntoView({ block: 'start' })
         }
       })
@@ -166,7 +208,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <figure class="about-editorial-intro-video" data-about-reveal>
+        <figure class="about-editorial-intro-video" data-about-reveal data-about-reveal-direction="right">
           <img src="/cable-assets/factory.jpg" alt="黄鹤电缆武汉东西湖生产基地" loading="lazy" decoding="async">
           <div class="about-editorial-intro-video-overlay">
             <span>HUANGHE CABLE</span>

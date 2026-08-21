@@ -323,7 +323,7 @@ onBeforeUnmount(() => {
     :style="timelineRootStyle"
     aria-labelledby="company-timeline-title"
   >
-    <header class="company-timeline-heading">
+    <header class="company-timeline-heading" data-about-reveal>
       <span class="kicker">COMPANY HISTORY</span>
       <h2 id="company-timeline-title">发展历程</h2>
       <p>从扎根武汉，到连接更广阔的能源网络。</p>

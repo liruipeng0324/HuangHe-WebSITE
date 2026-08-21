@@ -344,6 +344,7 @@ onBeforeUnmount(() => {
     <div
       ref="viewportEl"
       class="organization-chart-viewport"
+      data-about-reveal
       :aria-describedby="organizationFit.mode === 'scroll' ? 'organization-chart-scroll-hint' : undefined"
     >
       <p
