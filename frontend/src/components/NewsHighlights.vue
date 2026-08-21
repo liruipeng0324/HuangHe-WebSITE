@@ -44,6 +44,7 @@ onMounted(() => {
       timeline = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } })
         .fromTo('.news-screen5-heading', { autoAlpha: 0, x: -16 }, { autoAlpha: 1, x: 0, duration: 0.4 })
         .fromTo('.news-desk-lead, .news-desk-timeline', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.42, stagger: 0.08 }, '-=0.16')
+        .fromTo('.news-desk-event-row', { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.42, stagger: 0.08 }, '-=0.12')
     })
     observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {

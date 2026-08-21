@@ -5,7 +5,7 @@ import path from 'node:path'
 
 const srcRoot = path.resolve(import.meta.dirname, '..')
 const appSource = readFileSync(path.join(srcRoot, 'App.vue'), 'utf8')
-const styleSource = readFileSync(path.join(srcRoot, 'style.css'), 'utf8')
+const styleSource = readFileSync(path.join(srcRoot, 'style.css'), 'utf8').replaceAll('\r\n', '\n')
 
 function extractCssBlock(source, marker) {
   const markerIndex = source.indexOf(marker)

@@ -28,10 +28,14 @@ function runAnimation() {
     return
   }
   ctx = createGsapContext(rootEl.value, () => {
+    const headings = rootEl.value.querySelectorAll('.brand-stats-panel > .kicker, .brand-stats-panel > h2, .about-claim')
     const intro = rootEl.value.querySelector('.about-copy')
     const cards = rootEl.value.querySelectorAll('.about-stat')
     const media = rootEl.value.querySelector('.about-media')
+    const cta = rootEl.value.querySelector('.about-more')
     gsap.timeline({ defaults: { ease: 'power3.out' } })
+      .fromTo(headings, { autoAlpha: 0, x: -20 }, { autoAlpha: 1, x: 0, duration: 0.45, stagger: 0.06 })
+      .fromTo(cta, { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.45 }, '-=0.12')
       .fromTo(media, { autoAlpha: 0, x: 36 }, { autoAlpha: 1, x: 0, duration: 0.7 })
       .fromTo(intro, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.55 }, '-=0.45')
       .fromTo(cards, { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.08 }, '-=0.25')

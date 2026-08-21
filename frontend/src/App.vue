@@ -28,6 +28,7 @@ const reducedMotion = prefersReducedMotion()
 const slideDuration = 8000
 const siteContent = useSiteContent()
 let heroCtx = null
+let footerCtx = null
 let timer = null
 let heroTimeline = null
 let homepageSnapTimer = null
@@ -290,14 +291,25 @@ onMounted(async () => {
   bindHomepageScrollSnap()
   const homeRoot = document.querySelector('.home-main')
   heroCtx = createGsapContext(homeRoot, () => {
-    scrollFadeInAll('.brand-stats, .news-highlights, .home-contact-cta', homeRoot, { fromY: 18, stagger: 0.1 })
+    scrollFadeInAll('.brand-stats, .news-highlights', homeRoot, { fromY: 18, stagger: 0.1 })
   })
+  const footer = document.querySelector('.home-site-footer')
+  if (footer) {
+    footerCtx = createGsapContext(footer, () => {
+      scrollFadeInAll('.footer-brand, .footer-link-group, .footer-social--desktop', footer, {
+        fromY: 22,
+        stagger: 0.1,
+        start: 'top 88%',
+      })
+    })
+  }
   scheduleAutoSlide()
 })
 
 onBeforeUnmount(() => {
   heroTimeline?.kill()
   heroCtx?.revert()
+  footerCtx?.revert()
   stopAutoSlide()
   unbindHomepageScrollSnap()
   disableHomepageScrollSnap()
@@ -371,7 +383,7 @@ onBeforeUnmount(() => {
         @open-inquiry="inquiryOpen = true"
       />
     </main>
-    <SiteFooter @open-inquiry="inquiryOpen = true" />
+    <SiteFooter class="home-site-footer" @open-inquiry="inquiryOpen = true" />
     <InquiryDrawer v-model:show="inquiryOpen" />
   </div>
 </template>
