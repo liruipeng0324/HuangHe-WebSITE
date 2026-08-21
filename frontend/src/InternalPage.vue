@@ -13,7 +13,7 @@ import PageHero from './components/PageHero.vue'
 import ProductSystem from './components/ProductSystem.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import SiteHeader from './components/SiteHeader.vue'
-import { createGsapContext, gsap, scrollFadeInAll } from './animations/gsap.js'
+import { createGsapContext, gsap, prefersReducedMotion, scrollFadeInAll } from './animations/gsap.js'
 import { fetchNewsList as fetchSharedNewsList, getFallbackNewsItems, normaliseNewsItem } from './data/newsData.js'
 import { newsItems } from './data/siteContent.js'
 import { useSiteContent } from './composables/useSiteContent.js'
@@ -438,16 +438,82 @@ async function submitQuickInquiry() {
   }
 }
 
+function setupInternalPageReveal(scope) {
+  const reveal = (selector, { from = {}, duration = 0.68, stagger = 0, start = 'top 82%', triggerSelector = selector } = {}) => {
+    const targets = [...scope.querySelectorAll(selector)]
+    if (!targets.length) return
+
+    const trigger = scope.querySelector(triggerSelector) || targets[0]
+    if (prefersReducedMotion()) {
+      gsap.set(targets, { autoAlpha: 1, x: 0, y: 0, clearProps: 'transform' })
+      return
+    }
+
+    gsap.fromTo(
+      targets,
+      { autoAlpha: 0, x: 0, y: 34, ...from },
+      {
+        autoAlpha: 1,
+        x: 0,
+        y: 0,
+        duration,
+        stagger,
+        ease: 'power3.out',
+        scrollTrigger: {
+          trigger,
+          start,
+          once: true,
+        },
+      },
+    )
+  }
+
+  // Keep MarketNetwork's map timeline isolated while revealing the following
+  // partner and project sections as they enter the viewport.
+  reveal('.market-partners .market-partner-wall-heading', { from: { x: -42, y: 0 } })
+  reveal('.market-partners .market-partner-logo-sheet', { from: { x: 42, y: 0 } })
+  reveal('.market-projects .market-project-heading', { from: { x: -42, y: 0 } })
+  reveal('.market-projects .market-project-featured', { from: { y: 44 } })
+  reveal('.market-project-archive .market-project-archive-header', { from: { x: -42, y: 0 } })
+  reveal('.market-project-archive .market-project-archive-layout', { from: { y: 44 } })
+
+  reveal('.internal-page--news .news-archive-heading', { from: { x: -42, y: 0 } })
+  reveal('.internal-page--news .news-archive-featured', { from: { y: 44 } })
+  reveal('.internal-page--news .news-archive-timeline-item', {
+    from: { y: 34 },
+    stagger: 0.08,
+    triggerSelector: '.internal-page--news .news-archive-timeline',
+  })
+  reveal('.internal-page--news .news-empty-state', { from: { y: 34 } })
+  reveal('.internal-page--news .news-detail-header', { from: { x: -42, y: 0 } })
+  reveal('.internal-page--news .news-detail-cover', { from: { x: 42, y: 0 } })
+  reveal('.internal-page--news .news-detail-body', { from: { y: 42 } })
+  reveal('.internal-page--news .news-detail-navigation', { from: { y: 34 } })
+
+  reveal('.internal-page--contact .contact-page-heading', { from: { x: -42, y: 0 } })
+  reveal('.internal-page--contact .contact-method-card', {
+    from: { y: 40 },
+    stagger: 0.08,
+    triggerSelector: '.internal-page--contact .contact-methods-grid',
+  })
+  reveal('.internal-page--contact .contact-map-section', { from: { x: 42, y: 0 } })
+  reveal('.internal-page--contact .contact-message-intro', { from: { x: -42, y: 0 } })
+  reveal('.internal-page--contact .contact-message-form', { from: { x: 42, y: 0 } })
+}
+
 onMounted(() => {
   if (key === 'news') loadNewsPage()
-  if (key === 'about' || key === 'products' || key === 'market' || key === 'honors' || key === 'contact') return
   const scope = document.querySelector('.internal-page')
   if (!scope) return
+
   const internalImage = scope.querySelector('.internal-image')
   const internalHero = scope.querySelector('.internal-hero')
   const fadeTargets = scope.querySelectorAll('.internal-body h2, .internal-hero-copy h2')
-  if (!(internalImage && internalHero) && !fadeTargets.length) return
   ctx = createGsapContext(scope, () => {
+    setupInternalPageReveal(scope)
+
+    // Preserve the legacy generic internal-page motion for any future route
+    // that still uses the original internal hero template.
     if (internalImage && internalHero) {
       gsap.fromTo(internalImage, { backgroundPositionY: '0%' }, {
         backgroundPositionY: '15%',
@@ -471,7 +537,7 @@ onBeforeUnmount(() => {
   <div class="site-shell" :class="{ 'site-shell--honors': key === 'honors', 'site-shell--page-hero': true }">
     <SiteHeader :active-path="currentPath" :transparent-overlay="scenarioHeaderOverlay" @open-inquiry="inquiryOpen = true" />
 
-    <main class="internal-page" :class="{ 'internal-page--products': key === 'products', 'internal-page--market': key === 'market', 'internal-page--news': key === 'news', 'internal-page--honors': key === 'honors' }">
+    <main class="internal-page" :class="{ 'internal-page--products': key === 'products', 'internal-page--market': key === 'market', 'internal-page--news': key === 'news', 'internal-page--honors': key === 'honors', 'internal-page--contact': key === 'contact' }">
       <PageHero v-if="key !== 'products'" v-bind="navigationHero[key]" />
       <AboutPage v-if="key === 'about'" />
       <HonorsPage v-else-if="key === 'honors'" @open-inquiry="inquiryOpen = true" />

@@ -50,7 +50,8 @@ describe('about page industrial editorial layout', () => {
 
     assert.match(internalPage, /import AboutPage from '\.\/components\/AboutPage\.vue'/)
     assert.match(internalPage, /<AboutPage v-if="key === 'about'"/)
-    assert.match(internalPage, /if \(key === 'about' \|\| key === 'products' \|\| key === 'market' \|\| key === 'honors' \|\| key === 'contact'\) return/)
+    assert.match(internalPage, /function setupInternalPageReveal\(scope\)/)
+    assert.match(internalPage, /setupInternalPageReveal\(scope\)/)
   })
 
   it('restores same-page hashes after the about layout is mounted', () => {

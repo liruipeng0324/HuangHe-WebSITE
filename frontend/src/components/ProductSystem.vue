@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { createGsapContext, gsap, prefersReducedMotion } from '../animations/gsap.js'
 import { useSiteContent } from '../composables/useSiteContent.js'
 import { applicationScenarioPresentation } from '../data/applicationScenarios.js'
 import ProductDetailDrawer from './ProductDetailDrawer.vue'
@@ -177,6 +178,8 @@ const selectedProduct = ref(null)
 const open = ref(false)
 const catalogPageCount = computed(() => Math.max(1, Math.ceil(visibleProducts.value.length / pageSize)))
 const paginatedProducts = computed(() => visibleProducts.value.slice(catalogPage.value * pageSize, (catalogPage.value + 1) * pageSize))
+const rootEl = ref(null)
+let ctx = null
 
 watch(() => props.selectedScenario, (value) => {
   closeProductDetail()
@@ -219,10 +222,53 @@ function closeProductDetail() {
 function scenarioIconFor(scenarioKey) {
   return SCENARIO_ICON_MAP[scenarioKey] || DEFAULT_SCENARIO_ICON
 }
+
+onMounted(() => {
+  if (!rootEl.value) return
+
+  ctx = createGsapContext(rootEl.value, () => {
+    const reveal = (selector, { from = {}, triggerSelector = selector, stagger = 0, duration = 0.68 } = {}) => {
+      const targets = [...rootEl.value.querySelectorAll(selector)]
+      if (!targets.length) return
+
+      const trigger = rootEl.value.querySelector(triggerSelector) || targets[0]
+      if (prefersReducedMotion()) {
+        gsap.set(targets, { autoAlpha: 1, x: 0, y: 0, clearProps: 'transform' })
+        return
+      }
+
+      gsap.fromTo(
+        targets,
+        { autoAlpha: 0, x: 0, y: 34, ...from },
+        {
+          autoAlpha: 1,
+          x: 0,
+          y: 0,
+          duration,
+          stagger,
+          ease: 'power3.out',
+          scrollTrigger: { trigger, start: 'top 82%', once: true },
+        },
+      )
+    }
+
+    reveal('.product-center-heading', { from: { x: -42, y: 0 } })
+    reveal('.product-catalog-heading', { from: { x: -36, y: 0 } })
+    reveal('.product-catalog-card', {
+      from: { y: 42 },
+      stagger: 0.08,
+      triggerSelector: '.product-catalog-grid',
+    })
+  })
+})
+
+onBeforeUnmount(() => {
+  ctx?.revert()
+})
 </script>
 
 <template>
-  <section id="product-system" class="product-center product-center-overview product-system section-pad">
+  <section ref="rootEl" id="product-system" class="product-center product-center-overview product-system section-pad">
     <nav class="product-scenario-nav" aria-label="应用场景导航">
       <button
         v-for="(scenario, scenarioIndex) in applicationScenarios"
