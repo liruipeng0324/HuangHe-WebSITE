@@ -5,11 +5,33 @@ $scriptPath = Join-Path $PSScriptRoot 'check-release.ps1'
 $productionKeys = @(
   'DJANGO_DEBUG',
   'DJANGO_SECRET_KEY',
-  'DJANGO_ALLOWED_HOSTS'
+  'DJANGO_ALLOWED_HOSTS',
+  'DJANGO_SECURE_SSL_REDIRECT',
+  'DJANGO_TRUST_X_FORWARDED_PROTO'
 )
 $savedEnvironment = @{}
 foreach ($key in $productionKeys) {
   $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+}
+
+function Invoke-PowerShellProbe {
+  param(
+    [Parameter(Mandatory)] [string[]]$Arguments
+  )
+
+  $previousErrorAction = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @Arguments 2>&1
+    $exitCode = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previousErrorAction
+  }
+  [pscustomobject]@{
+    ExitCode = $exitCode
+    Output = $output -join "`n"
+  }
 }
 
 try {
@@ -17,16 +39,9 @@ try {
     Remove-Item "Env:$key" -ErrorAction SilentlyContinue
   }
 
-  $previousErrorAction = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  try {
-    $missingOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath -ProbeProductionConfiguration 2>&1
-  }
-  finally {
-    $ErrorActionPreference = $previousErrorAction
-  }
-  $missingExitCode = $LASTEXITCODE
-  $missingOutputText = $missingOutput -join "`n"
+  $missingProbe = Invoke-PowerShellProbe -Arguments @('-ProbeProductionConfiguration')
+  $missingExitCode = $missingProbe.ExitCode
+  $missingOutputText = $missingProbe.Output
 
   if ($missingExitCode -eq 0) {
     throw "The release runner accepted a missing production environment. Output: $missingOutputText"
@@ -39,9 +54,23 @@ try {
   $env:DJANGO_DEBUG = '0'
   $env:DJANGO_SECRET_KEY = 'release-test-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz'
   $env:DJANGO_ALLOWED_HOSTS = 'release.example'
-  $validOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath -ProbeProductionConfiguration 2>&1
-  $validExitCode = $LASTEXITCODE
-  $validOutputText = $validOutput -join "`n"
+  $env:DJANGO_SECURE_SSL_REDIRECT = '1'
+  Remove-Item Env:DJANGO_TRUST_X_FORWARDED_PROTO -ErrorAction SilentlyContinue
+  $missingProxyProbe = Invoke-PowerShellProbe -Arguments @('-ProbeProductionConfiguration')
+  $missingProxyExitCode = $missingProxyProbe.ExitCode
+  $missingProxyOutputText = $missingProxyProbe.Output
+
+  if ($missingProxyExitCode -eq 0) {
+    throw "The release runner accepted HTTPS redirect without trusted proxy configuration. Output: $missingProxyOutputText"
+  }
+  if ($missingProxyOutputText -notmatch 'DJANGO_TRUST_X_FORWARDED_PROTO') {
+    throw "The release runner did not identify the missing proxy trust setting. Output: $missingProxyOutputText"
+  }
+
+  $env:DJANGO_TRUST_X_FORWARDED_PROTO = '1'
+  $validProbe = Invoke-PowerShellProbe -Arguments @('-ProbeProductionConfiguration')
+  $validExitCode = $validProbe.ExitCode
+  $validOutputText = $validProbe.Output
 
   if ($validExitCode -ne 0) {
     throw "The release runner rejected a valid production environment. Output: $validOutputText"
@@ -62,9 +91,9 @@ finally {
   }
 }
 
-$output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath -ProbeFailFast 2>&1
-$exitCode = $LASTEXITCODE
-$outputText = $output -join "`n"
+$failFastProbe = Invoke-PowerShellProbe -Arguments @('-ProbeFailFast')
+$exitCode = $failFastProbe.ExitCode
+$outputText = $failFastProbe.Output
 
 if ($exitCode -eq 0) {
   throw "The release runner did not propagate the intentional child failure. Output: $outputText"
@@ -75,3 +104,4 @@ if ($outputText -notmatch "failed with exit code 17") {
 }
 
 Write-Output 'check-release fail-fast probe passed'
+exit 0

@@ -71,7 +71,7 @@ if (Test-Path -LiteralPath $mediaSourcePath) {
 try {
   $env:PYTHONIOENCODING = 'utf-8'
   $env:PYTHONUTF8 = '1'
-  & $python $manage dumpdata --natural-foreign --natural-primary --exclude contenttypes --exclude auth.permission --exclude sessions --indent 2 --output $fixturePath
+  & $python $manage dumpdata --natural-foreign --natural-primary --exclude contenttypes --exclude auth.permission --exclude auth.user --exclude auth.group --exclude admin.logentry --exclude sessions --indent 2 --output $fixturePath
   if ($LASTEXITCODE -ne 0) { throw 'SQLite fixture export failed.' }
   if ($null -ne $mediaDestination) {
     Copy-Item -LiteralPath $mediaSourcePath -Destination $mediaDestination -Recurse

@@ -61,6 +61,15 @@ function Assert-ProductionEnvironment {
   if ([string]::IsNullOrWhiteSpace($allowedHosts)) {
     throw 'DJANGO_ALLOWED_HOSTS must contain at least one host for a release.'
   }
+
+  $secureRedirect = [Environment]::GetEnvironmentVariable('DJANGO_SECURE_SSL_REDIRECT', 'Process')
+  $secureRedirectValues = @('1', 'true', 'yes', 'on')
+  if ([string]::IsNullOrWhiteSpace($secureRedirect) -or $secureRedirectValues -contains $secureRedirect.Trim().ToLowerInvariant()) {
+    $trustedForwardedProto = [Environment]::GetEnvironmentVariable('DJANGO_TRUST_X_FORWARDED_PROTO', 'Process')
+    if ([string]::IsNullOrWhiteSpace($trustedForwardedProto) -or $secureRedirectValues -notcontains $trustedForwardedProto.Trim().ToLowerInvariant()) {
+      throw 'DJANGO_TRUST_X_FORWARDED_PROTO must be explicitly enabled when DJANGO_SECURE_SSL_REDIRECT=1 and IIS/ARR terminates HTTPS.'
+    }
+  }
 }
 
 if ($ProbeFailFast) {

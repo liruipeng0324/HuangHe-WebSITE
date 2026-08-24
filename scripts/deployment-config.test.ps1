@@ -1,6 +1,16 @@
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$wrapperArtifact = Get-ChildItem -LiteralPath $projectRoot -File -Filter '*.cmd' |
+  Where-Object {
+    $source = [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8)
+    $source -match 'scripts\\start-production\.ps1'
+  } |
+  Select-Object -First 1
+if ($null -eq $wrapperArtifact) {
+  throw 'Missing deployment wrapper containing scripts\\start-production.ps1.'
+}
+
 $expectations = @(
   @{
     Path = 'scripts/check-mysql.ps1'
@@ -22,6 +32,9 @@ $expectations = @(
     Patterns = @(
       'dumpdata',
       'DJANGO_DB_ENGINE',
+      '--exclude auth.user',
+      '--exclude auth.group',
+      '--exclude admin.logentry',
       'MediaSource',
       'MediaOutputDirectory',
       'Copy-Item',
@@ -51,7 +64,9 @@ $expectations = @(
       'waitress',
       'config.wsgi:application',
       '.Trim().Length -lt 50',
-      'at least 50 characters'
+      'at least 50 characters',
+      'DJANGO_SECURE_SSL_REDIRECT',
+      'DJANGO_TRUST_X_FORWARDED_PROTO'
     )
   },
   @{
@@ -71,6 +86,33 @@ $expectations = @(
       'pattern="^ON$"',
       'value="https"'
     )
+  },
+  @{
+    Path = 'docs/deployment/mysql-windows-runbook.md'
+    Patterns = @('DJANGO_TRUST_X_FORWARDED_PROTO')
+  },
+  @{
+    Path = $wrapperArtifact.Name
+    Patterns = @('DJANGO_TRUST_X_FORWARDED_PROTO')
+  },
+  @{
+    Path = 'scripts/package-offline-release.ps1'
+    Patterns = @(
+      'Compress-Archive',
+      'release-manifest.json',
+      'site-fixtures.json',
+      'node_modules'
+    )
+  },
+  @{
+    Path = 'scripts/local-smoke.test.ps1'
+    Patterns = @(
+      'runserver',
+      'api/site-content/',
+      'api/news/',
+      'api/contact-inquiries/',
+      '403'
+    )
   }
 )
 
@@ -80,7 +122,7 @@ foreach ($expectation in $expectations) {
     throw "Missing deployment artifact: $($expectation.Path)"
   }
 
-  $source = Get-Content -LiteralPath $filePath -Raw
+  $source = [System.IO.File]::ReadAllText($filePath, [System.Text.Encoding]::UTF8)
   foreach ($pattern in $expectation.Patterns) {
     if ($source -notmatch [regex]::Escape($pattern)) {
       throw "Deployment artifact '$($expectation.Path)' is missing '$pattern'."
@@ -133,7 +175,9 @@ $environmentKeys = @(
   'DJANGO_DB_USER',
   'DJANGO_DB_PASSWORD',
   'DJANGO_DB_HOST',
-  'DJANGO_DB_PORT'
+  'DJANGO_DB_PORT',
+  'DJANGO_SECURE_SSL_REDIRECT',
+  'DJANGO_TRUST_X_FORWARDED_PROTO'
 )
 $savedEnvironment = @{}
 foreach ($key in $environmentKeys) {
@@ -201,7 +245,7 @@ try {
   }
 
   $webConfigPath = Join-Path $projectRoot 'web.config.example'
-  $webConfigSource = Get-Content -LiteralPath $webConfigPath -Raw
+  $webConfigSource = [System.IO.File]::ReadAllText($webConfigPath, [System.Text.Encoding]::UTF8)
   $webConfig = [xml]$webConfigSource
   $cableRule = $webConfig.SelectSingleNode("//rule[@name='Cable assets']")
   if ($null -eq $cableRule) {
@@ -247,3 +291,4 @@ finally {
 }
 
 Write-Output 'deployment configuration contract passed'
+exit 0

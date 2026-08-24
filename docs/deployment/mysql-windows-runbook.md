@@ -19,6 +19,7 @@ $env:DJANGO_ALLOWED_HOSTS = '<正式域名>,127.0.0.1'
 $env:DJANGO_SECURE_SSL_REDIRECT = '1'
 $env:DJANGO_SESSION_COOKIE_SECURE = '1'
 $env:DJANGO_CSRF_COOKIE_SECURE = '1'
+$env:DJANGO_TRUST_X_FORWARDED_PROTO = '1'
 $env:DJANGO_DB_ENGINE = 'mysql'
 $env:DJANGO_DB_NAME = '<数据库名>'
 $env:DJANGO_DB_USER = '<专用用户名>'
@@ -26,6 +27,8 @@ $env:DJANGO_DB_PASSWORD = '<数据库密码>'
 $env:DJANGO_DB_HOST = '<MySQL主机>'
 $env:DJANGO_DB_PORT = '3306'
 ```
+
+`DJANGO_TRUST_X_FORWARDED_PROTO=1` 仅在受信任的 IIS/ARR HTTPS 反代已经清理客户端同名请求头、并且只由 HTTPS 请求设置 `HTTP_X_FORWARDED_PROTO=https` 时启用。若没有该可信反代，必须保持关闭。
 
 ## 3. 备份并迁移现有 SQLite 数据
 

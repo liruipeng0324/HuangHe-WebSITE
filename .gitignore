@@ -28,8 +28,15 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 media/
+staticfiles/
 .runtime/
 backups/
+artifacts/
+.offline-release-probe-*/
+.deployment-config-probe-*/
+.local-smoke-probe-*/
+.local-browser-probe/
+.source-release-probe-*/
 
 # Virtualenv
 .venv/
