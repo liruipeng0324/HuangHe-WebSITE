@@ -44,7 +44,7 @@ function Copy-DirectoryTree {
   $files = Get-ChildItem -LiteralPath $Source -Recurse -File -Force | Where-Object {
   $_.FullName -notmatch '\\(__pycache__|node_modules|\.git|\.venv|backups|artifacts)(\\|$)' -and
     $_.FullName -notmatch '\\(\.pytest_cache|\.mypy_cache|\.ruff_cache|\.vscode|\.idea)(\\|$)' -and
-    $_.Name -notin @('backup-sqlite.ps1', 'export-sqlite-fixtures.ps1', 'run-local-mysql-migration.ps1') -and
+    $_.Name -notin @('backup-sqlite.ps1', 'export-sqlite-fixtures.ps1', 'run-local-mysql-migration.ps1', 'mysql-release-rehearsal.ps1', 'mysql-release-rehearsal.test.ps1') -and
     $_.Name -notmatch '(?i)^\.env(?:\.(?!example$).*)?$' -and
     $_.Name -notmatch '(?i)^(?:db(?:\..*)?|test[_-].*)$' -and
     $_.Extension -notin @('.pyc', '.pyo', '.pyd', '.sqlite', '.sqlite3', '.db', '.log', '.tmp')
