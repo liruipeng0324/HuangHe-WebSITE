@@ -8,7 +8,12 @@ if (-not (Test-Path -LiteralPath $scriptPath)) {
 
 $probeRoot = Join-Path $projectRoot ('.offline-release-probe-' + [guid]::NewGuid().ToString('N'))
 $outputDirectory = Join-Path $probeRoot 'output'
-$fixturePath = Join-Path $projectRoot 'backups\site-fixtures-20260824-safe.json'
+$fixturePath = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'backups') -File -Filter 'site-fixtures-*.json' |
+  Sort-Object LastWriteTime -Descending |
+  Select-Object -First 1 -ExpandProperty FullName
+if ([string]::IsNullOrWhiteSpace($fixturePath)) {
+  throw 'Offline release fixture is missing.'
+}
 
 try {
   New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
@@ -41,12 +46,39 @@ try {
     }
   }
 
+  $packagedFixture = @(
+    Get-Content -LiteralPath (Join-Path $expanded 'deployment\fixtures\site-fixtures.json') -Raw -Encoding UTF8 |
+      ConvertFrom-Json
+  )
+  if (-not ($packagedFixture | Where-Object { $_.model -eq 'auth.user' })) {
+    throw 'Offline release archive must preserve auth.user records for CmsChangeLog foreign keys.'
+  }
+  $forbiddenFixtureModels = @(
+    $packagedFixture |
+      Where-Object { $_.model -in @('contenttypes.contenttype', 'auth.permission', 'auth.group', 'admin.logentry', 'sessions.session') }
+  )
+  if ($forbiddenFixtureModels.Count -gt 0) {
+    throw 'Offline release archive contains excluded system records.'
+  }
+
   $wrapperArtifacts = @(Get-ChildItem -LiteralPath $expanded -File -Filter '*.cmd' | Where-Object {
     $source = [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8)
     $source -match 'scripts\\start-production\.ps1'
   })
-  if ($wrapperArtifacts.Count -ne 1) {
-    throw "Offline release archive must contain exactly one production wrapper, found $($wrapperArtifacts.Count)."
+  if ($wrapperArtifacts.Count -ne 2) {
+    throw "Offline release archive must preserve both existing command wrappers, found $($wrapperArtifacts.Count)."
+  }
+  $localWrapperArtifacts = @($wrapperArtifacts | Where-Object {
+    [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8) -match '-LocalDevelopment'
+  })
+  if ($localWrapperArtifacts.Count -ne 1) {
+    throw 'Offline release archive must preserve exactly one local-development command wrapper.'
+  }
+  $productionWrapperArtifacts = @($wrapperArtifacts | Where-Object {
+    [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8) -notmatch '-LocalDevelopment'
+  })
+  if ($productionWrapperArtifacts.Count -ne 1) {
+    throw 'Offline release archive must preserve exactly one production command wrapper.'
   }
 
   $forbidden = @(Get-ChildItem -LiteralPath $expanded -Recurse -Force -ErrorAction Stop | Where-Object {

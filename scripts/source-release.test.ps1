@@ -2,7 +2,12 @@ $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $scriptPath = Join-Path $PSScriptRoot 'package-offline-release.ps1'
-$fixturePath = Join-Path $projectRoot 'backups\site-fixtures-20260824-safe.json'
+$fixturePath = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'backups') -File -Filter 'site-fixtures-*.json' |
+  Sort-Object LastWriteTime -Descending |
+  Select-Object -First 1 -ExpandProperty FullName
+if ([string]::IsNullOrWhiteSpace($fixturePath)) {
+  throw 'Source release fixture is missing.'
+}
 $probeRoot = Join-Path $projectRoot ('.source-release-probe-' + [guid]::NewGuid().ToString('N'))
 $outputDirectory = Join-Path $probeRoot 'output'
 

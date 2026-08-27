@@ -78,9 +78,16 @@ $fixtureRecords = @($fixtureText | ConvertFrom-Json)
 if ($fixtureRecords.Count -eq 0) {
   throw "Site fixture is empty: $FixturePath"
 }
-$unsafeModels = @($fixtureRecords | Where-Object { $_.model -in @('auth.user', 'auth.group', 'admin.logentry') })
+$excludedModels = @(
+  'contenttypes.contenttype',
+  'auth.permission',
+  'auth.group',
+  'admin.logentry',
+  'sessions.session'
+)
+$unsafeModels = @($fixtureRecords | Where-Object { $_.model -in $excludedModels })
 if ($unsafeModels.Count -gt 0) {
-  throw 'Site fixture contains authentication or admin audit records. Re-export it with the safe fixture script before packaging.'
+  throw 'Site fixture contains excluded system records. Re-export it with the safe fixture script before packaging.'
 }
 
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
@@ -112,10 +119,12 @@ try {
   $wrapperFiles = @(Get-ChildItem -LiteralPath $ProjectRoot -File -Filter '*.cmd' | Where-Object {
     (Get-Content -LiteralPath $_.FullName -Raw) -match 'scripts\\start-production\.ps1'
   })
-  if ($wrapperFiles.Count -ne 1) {
-    throw "Expected exactly one production command wrapper in the project root, found $($wrapperFiles.Count)."
+  if ($wrapperFiles.Count -lt 1) {
+    throw 'Expected at least one production command wrapper in the project root.'
   }
-  Copy-Item -LiteralPath $wrapperFiles[0].FullName -Destination (Join-Path $stagingPath $wrapperFiles[0].Name) -Force
+  foreach ($wrapper in $wrapperFiles) {
+    Copy-Item -LiteralPath $wrapper.FullName -Destination (Join-Path $stagingPath $wrapper.Name) -Force
+  }
 
   $releaseDirectories = @(
     'config',
