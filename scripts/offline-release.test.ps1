@@ -17,6 +17,42 @@ if ([string]::IsNullOrWhiteSpace($fixturePath)) {
 
 try {
   New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+  $unsafeFixturePath = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'backups') -File -Filter 'site-fixtures-*.json' |
+    ForEach-Object {
+      $records = @(Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+      $user = @($records | Where-Object { $_.model -eq 'auth.user' })
+      if ($user.Count -eq 1 -and [string]$user[0].fields.username -ne 'deployment_history') {
+        $_
+      }
+    } |
+    Select-Object -First 1 -ExpandProperty FullName
+  if ([string]::IsNullOrWhiteSpace($unsafeFixturePath)) {
+    throw 'Offline release negative fixture probe is missing an unsafe historical fixture.'
+  }
+  $unsafeOutputDirectory = Join-Path $probeRoot 'unsafe-output'
+  New-Item -ItemType Directory -Path $unsafeOutputDirectory -Force | Out-Null
+  $previousErrorAction = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $unsafeOutput = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath `
+      -ProjectRoot $projectRoot `
+      -OutputDirectory $unsafeOutputDirectory `
+      -FixturePath $unsafeFixturePath 2>&1
+    $unsafeExitCode = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previousErrorAction
+  }
+  if ($unsafeExitCode -eq 0) {
+    throw 'Offline release package accepted a historical fixture containing a local auth.user.'
+  }
+  if (($unsafeOutput -join "`n") -notmatch 'auth\.user|excluded models') {
+    throw "Offline release package did not identify the unsafe fixture contract. Output: $($unsafeOutput -join "`n")"
+  }
+  if (@(Get-ChildItem -LiteralPath $unsafeOutputDirectory -File -Filter '*.zip').Count -ne 0) {
+    throw 'Offline release package created an archive after unsafe fixture validation failed.'
+  }
+
   $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath `
     -ProjectRoot $projectRoot `
     -OutputDirectory $outputDirectory `
@@ -38,6 +74,8 @@ try {
     'web.config.example',
     'frontend\dist\index.html',
     'staticfiles\cable-assets',
+    'deployment\.env.example',
+    'deployment\nginx.conf.example',
     'deployment\fixtures\site-fixtures.json',
     'release-manifest.json'
   )) {
@@ -46,13 +84,35 @@ try {
     }
   }
 
+  $packagedFixturePath = Join-Path $expanded 'deployment\fixtures\site-fixtures.json'
+  $packagedFixtureValidation = @(
+    & (Join-Path $projectRoot '.venv\Scripts\python.exe') (Join-Path $projectRoot 'scripts\release-fixture.py') `
+      validate $packagedFixturePath --project-root $projectRoot --media-root (Join-Path $projectRoot 'media') 2>&1
+  )
+  if ($LASTEXITCODE -ne 0) {
+    throw "Packaged fixture failed the release contract: $($packagedFixtureValidation -join "`n")"
+  }
+  foreach ($requiredFixtureContract in @(
+    'fixture_objects=208',
+    'auth_user_count=1',
+    'auth_user_pk=1',
+    'auth_user_username=deployment_history',
+    'auth_user_password_state=UNUSABLE',
+    'auth_user_active=False',
+    'auth_user_staff=False',
+    'auth_user_superuser=False',
+    'auth_user_groups=0',
+    'auth_user_permissions=0',
+    'cms_changelog_rows=16'
+  )) {
+    if (($packagedFixtureValidation -join "`n") -notmatch [regex]::Escape($requiredFixtureContract)) {
+      throw "Packaged fixture validation did not report '$requiredFixtureContract'."
+    }
+  }
   $packagedFixture = @(
-    Get-Content -LiteralPath (Join-Path $expanded 'deployment\fixtures\site-fixtures.json') -Raw -Encoding UTF8 |
+    Get-Content -LiteralPath $packagedFixturePath -Raw -Encoding UTF8 |
       ConvertFrom-Json
   )
-  if (-not ($packagedFixture | Where-Object { $_.model -eq 'auth.user' })) {
-    throw 'Offline release archive must preserve auth.user records for CmsChangeLog foreign keys.'
-  }
   $forbiddenFixtureModels = @(
     $packagedFixture |
       Where-Object { $_.model -in @('contenttypes.contenttype', 'auth.permission', 'auth.group', 'admin.logentry', 'sessions.session') }
@@ -82,7 +142,7 @@ try {
   }
 
   $forbidden = @(Get-ChildItem -LiteralPath $expanded -Recurse -Force -ErrorAction Stop | Where-Object {
-    $_.FullName -match '\\.venv(\\|$)|node_modules(\\|$)|(^|\\)\.env([^\\]|$)|(^|\\)db\.sqlite3$|(^|\\)backups(\\|$)'
+    $_.FullName -match '\\.venv(\\|$)|node_modules(\\|$)|(^|\\)\.env$|(^|\\)\.env\.(?!example$)[^\\]+$|(?i)\.sqlite3?$|(?i)\.db$|backups(\\|$)|__pycache__(\\|$)|(?i)\.pyc$|\.vscode(\\|$)|\.idea(\\|$)'
   })
   if ($forbidden.Count -gt 0) {
     throw "Offline release archive contains forbidden paths: $($forbidden.FullName -join ', ')"

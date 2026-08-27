@@ -32,6 +32,10 @@ staticfiles/
 .runtime/
 backups/
 artifacts/
+.env
+.env.*
+!.env.example
+!deployment/.env.example
 .offline-release-probe-*/
 .deployment-config-probe-*/
 .local-smoke-probe-*/

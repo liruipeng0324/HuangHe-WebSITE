@@ -6,8 +6,15 @@ $productionKeys = @(
   'DJANGO_DEBUG',
   'DJANGO_SECRET_KEY',
   'DJANGO_ALLOWED_HOSTS',
+  'DJANGO_CSRF_TRUSTED_ORIGINS',
   'DJANGO_SECURE_SSL_REDIRECT',
-  'DJANGO_TRUST_X_FORWARDED_PROTO'
+  'DJANGO_TRUST_X_FORWARDED_PROTO',
+  'DJANGO_DB_ENGINE',
+  'DJANGO_DB_NAME',
+  'DJANGO_DB_USER',
+  'DJANGO_DB_PASSWORD',
+  'DJANGO_DB_HOST',
+  'DJANGO_DB_PORT'
 )
 $savedEnvironment = @{}
 foreach ($key in $productionKeys) {
@@ -54,7 +61,14 @@ try {
   $env:DJANGO_DEBUG = '0'
   $env:DJANGO_SECRET_KEY = 'release-test-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz'
   $env:DJANGO_ALLOWED_HOSTS = 'release.example'
+  $env:DJANGO_CSRF_TRUSTED_ORIGINS = 'https://release.example'
   $env:DJANGO_SECURE_SSL_REDIRECT = '1'
+  $env:DJANGO_DB_ENGINE = 'mysql'
+  $env:DJANGO_DB_NAME = 'huanghe_release'
+  $env:DJANGO_DB_USER = 'huanghe_app'
+  $env:DJANGO_DB_PASSWORD = 'not-a-real-password'
+  $env:DJANGO_DB_HOST = '127.0.0.1'
+  $env:DJANGO_DB_PORT = '3306'
   Remove-Item Env:DJANGO_TRUST_X_FORWARDED_PROTO -ErrorAction SilentlyContinue
   $missingProxyProbe = Invoke-PowerShellProbe -Arguments @('-ProbeProductionConfiguration')
   $missingProxyExitCode = $missingProxyProbe.ExitCode

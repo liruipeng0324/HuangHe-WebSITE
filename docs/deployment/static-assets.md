@@ -3,7 +3,7 @@
 The Django production settings collect frontend files into:
 
 ```text
-E:\Codex-Space\Web-Building-D\staticfiles
+<RELEASE_ROOT>/staticfiles
 ```
 
 The frontend currently uses these public URL prefixes:

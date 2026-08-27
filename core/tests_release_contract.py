@@ -32,6 +32,7 @@ from config import settings
 print(json.dumps({
     'debug': settings.DEBUG,
     'allowed_hosts': settings.ALLOWED_HOSTS,
+    'csrf_trusted_origins': settings.CSRF_TRUSTED_ORIGINS,
     'secure_ssl_redirect': settings.SECURE_SSL_REDIRECT,
     'secure_proxy_ssl_header': settings.SECURE_PROXY_SSL_HEADER,
     'session_cookie_secure': settings.SESSION_COOKIE_SECURE,
@@ -50,7 +51,9 @@ print(json.dumps({
                 'DJANGO_DEBUG': '0',
                 'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
                 'DJANGO_ALLOWED_HOSTS': 'release.example',
+                'DJANGO_CSRF_TRUSTED_ORIGINS': 'https://release.example',
                 'DJANGO_DB_ENGINE': 'sqlite',
+                'DJANGO_SQLITE_MAINTENANCE': '1',
                 'DJANGO_SECURE_SSL_REDIRECT': '1',
                 'DJANGO_SESSION_COOKIE_SECURE': '1',
                 'DJANGO_CSRF_COOKIE_SECURE': '1',
@@ -74,6 +77,7 @@ print(json.dumps({
         contract = json.loads(result.stdout)
         self.assertEqual(contract['debug'], False)
         self.assertEqual(contract['allowed_hosts'], ['release.example'])
+        self.assertEqual(contract['csrf_trusted_origins'], ['https://release.example'])
         self.assertTrue(contract['secure_ssl_redirect'])
         self.assertIsNone(contract['secure_proxy_ssl_header'])
         self.assertTrue(contract['session_cookie_secure'])

@@ -47,6 +47,19 @@ ALLOWED_HOSTS = [
 if not DEBUG and not ALLOWED_HOSTS:
     raise ImproperlyConfigured('DJANGO_ALLOWED_HOSTS must contain at least one host when DJANGO_DEBUG=0.')
 
+_csrf_trusted_origins = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '')
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in _csrf_trusted_origins.split(',')
+    if origin.strip()
+]
+if not DEBUG and not CSRF_TRUSTED_ORIGINS:
+    raise ImproperlyConfigured(
+        'DJANGO_CSRF_TRUSTED_ORIGINS must contain at least one HTTP/HTTPS origin when DJANGO_DEBUG=0.'
+    )
+if any(not origin.startswith(('http://', 'https://')) for origin in CSRF_TRUSTED_ORIGINS):
+    raise ImproperlyConfigured('DJANGO_CSRF_TRUSTED_ORIGINS must use http:// or https:// origins.')
+
 SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
 SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
 CSRF_COOKIE_SECURE = os.environ.get('DJANGO_CSRF_COOKIE_SECURE', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
@@ -122,6 +135,14 @@ if not _database_engine:
         )
 
 if _database_engine == 'sqlite':
+    _sqlite_maintenance = os.environ.get('DJANGO_SQLITE_MAINTENANCE', '').strip().lower() in {
+        '1', 'true', 'yes', 'on'
+    }
+    if not DEBUG and not _sqlite_maintenance:
+        raise ImproperlyConfigured(
+            'SQLite is disabled for production settings; set DJANGO_DB_ENGINE=mysql '
+            'or explicitly enable DJANGO_SQLITE_MAINTENANCE=1 for maintenance.'
+        )
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',

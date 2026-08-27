@@ -29,6 +29,16 @@ class ProductionConfigurationTests(SimpleTestCase):
             and 'DJANGO_DB_ENGINE' not in (extra_environment or {})
         ):
             environment['DJANGO_DB_ENGINE'] = database_engine
+        if (
+            database_engine == 'sqlite'
+            and 'DJANGO_SQLITE_MAINTENANCE' not in (extra_environment or {})
+        ):
+            environment['DJANGO_SQLITE_MAINTENANCE'] = '1'
+        if (
+            (extra_environment or {}).get('DJANGO_DEBUG') == '0'
+            and 'DJANGO_CSRF_TRUSTED_ORIGINS' not in (extra_environment or {})
+        ):
+            environment['DJANGO_CSRF_TRUSTED_ORIGINS'] = 'https://release.example'
         environment.update(extra_environment or {})
         return subprocess.run(
             [
@@ -44,6 +54,7 @@ class ProductionConfigurationTests(SimpleTestCase):
                     '"static_url": settings.STATIC_URL, '
                     '"middleware": list(settings.MIDDLEWARE), '
                     '"x_frame_options": settings.X_FRAME_OPTIONS, '
+                    '"csrf_trusted_origins": list(settings.CSRF_TRUSTED_ORIGINS), '
                     '"secure_proxy_ssl_header": settings.SECURE_PROXY_SSL_HEADER, '
                     '"database_engine": settings.DATABASES["default"]["ENGINE"], '
                     '"database_name": str(settings.DATABASES["default"]["NAME"]), '
@@ -107,6 +118,51 @@ class ProductionConfigurationTests(SimpleTestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('at least 50 characters', result.stderr)
+
+    def test_production_settings_fail_closed_for_sqlite_without_maintenance_mode(self):
+        result = self.run_settings_probe(
+            {
+                'DJANGO_DEBUG': '0',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
+                'DJANGO_ALLOWED_HOSTS': 'release.example',
+                'DJANGO_DB_ENGINE': 'sqlite',
+                'DJANGO_SQLITE_MAINTENANCE': '0',
+            },
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_DB_ENGINE',
+                'DJANGO_SQLITE_MAINTENANCE',
+            ),
+            database_engine=None,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('SQLite', result.stderr)
+
+    def test_production_settings_read_csrf_trusted_origins_from_environment(self):
+        result = self.run_settings_probe(
+            {
+                'DJANGO_DEBUG': '0',
+                'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
+                'DJANGO_ALLOWED_HOSTS': 'release.example',
+                'DJANGO_CSRF_TRUSTED_ORIGINS': 'https://release.example,http://release.example',
+            },
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_CSRF_TRUSTED_ORIGINS',
+            ),
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        contract = json.loads(result.stdout)
+        self.assertEqual(
+            contract['csrf_trusted_origins'],
+            ['https://release.example', 'http://release.example'],
+        )
 
     def test_forwarded_proto_trust_is_disabled_without_explicit_environment_flag(self):
         result = self.run_settings_probe(

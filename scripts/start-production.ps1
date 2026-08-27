@@ -179,6 +179,18 @@ if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot 'frontend\dist\index.ht
   throw 'Frontend production build is missing. Run npm.cmd --prefix frontend run build first.'
 }
 
+$mysqlServiceName = [Environment]::GetEnvironmentVariable('MYSQL_SERVICE_NAME', 'Process')
+if ([string]::IsNullOrWhiteSpace($mysqlServiceName)) {
+  $mysqlServiceName = 'MySQL84'
+}
+$mysqlService = Get-Service -Name $mysqlServiceName -ErrorAction SilentlyContinue
+if ($null -eq $mysqlService) {
+  throw "MySQL Windows service '$mysqlServiceName' was not found."
+}
+if ($mysqlService.Status -ne 'Running') {
+  throw "MySQL Windows service '$mysqlServiceName' is not running (status: $($mysqlService.Status))."
+}
+
 New-Item -ItemType Directory -Path $runtimeDirectory -Force | Out-Null
 if (Test-Path -LiteralPath $pidPath) {
   $existingPid = [int](Get-Content -LiteralPath $pidPath -Raw).Trim()

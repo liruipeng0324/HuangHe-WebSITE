@@ -14,7 +14,24 @@ if ($null -eq $wrapperArtifact) {
 $expectations = @(
   @{
     Path = 'scripts/check-mysql.ps1'
-    Patterns = @('DJANGO_DB_ENGINE', 'connection.ensure_connection')
+    Patterns = @(
+      'DJANGO_DB_ENGINE',
+      'DJANGO_DB_PORT',
+      'connection.ensure_connection',
+      'ENGINE=mysql',
+      'NAME=',
+      'HOST=',
+      'PORT='
+    )
+  },
+  @{
+    Path = 'config/settings.py'
+    Patterns = @(
+      'DJANGO_CSRF_TRUSTED_ORIGINS',
+      'DJANGO_SQLITE_MAINTENANCE',
+      'utf8mb4_0900_ai_ci',
+      "X_FRAME_OPTIONS = 'SAMEORIGIN'"
+    )
   },
   @{
     Path = 'scripts/backup-sqlite.ps1'
@@ -31,10 +48,10 @@ $expectations = @(
     Path = 'scripts/export-sqlite-fixtures.ps1'
     Patterns = @(
       'dumpdata',
+      'core',
+      'auth.user',
       'DJANGO_DB_ENGINE',
-      '--exclude auth.user',
-      '--exclude auth.group',
-      '--exclude admin.logentry',
+      'release-fixture.py',
       'MediaSource',
       'MediaOutputDirectory',
       'Copy-Item',
@@ -43,11 +60,23 @@ $expectations = @(
     )
   },
   @{
+    Path = 'scripts/release-fixture.py'
+    Patterns = @(
+      'set_unusable_password',
+      'deployment_history',
+      'EXCLUDED_MODELS',
+      'validate_unique_constraints',
+      'validate_foreign_keys',
+      'validate_media_files'
+    )
+  },
+  @{
     Path = 'scripts/import-mysql-fixtures.ps1'
     Patterns = @(
       'loaddata',
-      'flush',
-      'AllowTargetReset',
+      'MigrationsAlreadyApplied',
+      'showmigrations',
+      'pending_migrations=0',
       'DJANGO_DB_ENGINE',
       'MediaSource',
       'MediaDestination',
@@ -55,6 +84,20 @@ $expectations = @(
       '-Recurse',
       'Refusing to overwrite existing media destination'
     )
+  },
+  @{
+    Path = 'deployment/.env.example'
+    Patterns = @(
+      'DJANGO_DB_ENGINE=mysql',
+      'DJANGO_DB_NAME=huanghe_release',
+      'DJANGO_DB_USER=huanghe_app',
+      'DJANGO_DB_PASSWORD=<set-out-of-band-never-commit>',
+      'DJANGO_CSRF_TRUSTED_ORIGINS'
+    )
+  },
+  @{
+    Path = 'deployment/nginx.conf.example'
+    Patterns = @('server_name _;', 'proxy_pass http://127.0.0.1:8000', 'X-Forwarded-Proto')
   },
   @{
     Path = 'scripts/start-production.ps1'
@@ -66,7 +109,8 @@ $expectations = @(
       '.Trim().Length -lt 50',
       'at least 50 characters',
       'DJANGO_SECURE_SSL_REDIRECT',
-      'DJANGO_TRUST_X_FORWARDED_PROTO'
+      'DJANGO_TRUST_X_FORWARDED_PROTO',
+      'MySQL84'
     )
   },
   @{
@@ -128,6 +172,11 @@ foreach ($expectation in $expectations) {
       throw "Deployment artifact '$($expectation.Path)' is missing '$pattern'."
     }
   }
+}
+
+$importSource = [System.IO.File]::ReadAllText((Join-Path $projectRoot 'scripts/import-mysql-fixtures.ps1'), [System.Text.Encoding]::UTF8)
+if ($importSource -match '(?i)AllowTargetReset|manage\s+flush|flush\s+--noinput|manage\s+migrate') {
+  throw 'MySQL fixture import must not reset the target or run migrations implicitly.'
 }
 
 function Restore-ProcessEnvironment {

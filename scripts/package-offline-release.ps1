@@ -42,9 +42,12 @@ function Copy-DirectoryTree {
   New-Item -ItemType Directory -Path $Destination -Force | Out-Null
   $sourceRoot = (Get-Item -LiteralPath $Source).FullName.TrimEnd('\')
   $files = Get-ChildItem -LiteralPath $Source -Recurse -File -Force | Where-Object {
-    $_.FullName -notmatch '\\(__pycache__|node_modules|\.git|\.venv|backups|artifacts)(\\|$)' -and
-    $_.Name -notin @('.env', 'db.sqlite3', 'db.sqlite3-journal') -and
-    $_.Extension -notin @('.pyc', '.pyo')
+  $_.FullName -notmatch '\\(__pycache__|node_modules|\.git|\.venv|backups|artifacts)(\\|$)' -and
+    $_.FullName -notmatch '\\(\.pytest_cache|\.mypy_cache|\.ruff_cache|\.vscode|\.idea)(\\|$)' -and
+    $_.Name -notin @('backup-sqlite.ps1', 'export-sqlite-fixtures.ps1', 'run-local-mysql-migration.ps1') -and
+    $_.Name -notmatch '(?i)^\.env(?:\.(?!example$).*)?$' -and
+    $_.Name -notmatch '(?i)^(?:db(?:\..*)?|test[_-].*)$' -and
+    $_.Extension -notin @('.pyc', '.pyo', '.pyd', '.sqlite', '.sqlite3', '.db', '.log', '.tmp')
   }
   foreach ($file in $files) {
     $relativePath = $file.FullName.Substring($sourceRoot.Length).TrimStart('\')
@@ -59,6 +62,7 @@ Require-Path -Path (Join-Path $ProjectRoot 'manage.py') -Description 'manage.py'
 Require-Path -Path (Join-Path $ProjectRoot 'requirements.txt') -Description 'requirements.txt'
 Require-Path -Path (Join-Path $ProjectRoot 'frontend\dist\index.html') -Description 'Frontend production build'
 Require-Path -Path (Join-Path $ProjectRoot 'staticfiles') -Description 'Collected staticfiles'
+Require-Path -Path (Join-Path $ProjectRoot 'scripts\release-fixture.py') -Description 'Release fixture validator'
 
 if ([string]::IsNullOrWhiteSpace($FixturePath)) {
   $fixtureCandidate = Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'backups') -File -Filter 'site-fixtures-*.json' -ErrorAction SilentlyContinue |
@@ -73,22 +77,17 @@ if ([string]::IsNullOrWhiteSpace($FixturePath)) {
 }
 Require-Path -Path $FixturePath -Description 'Site fixture'
 
-$fixtureText = [System.IO.File]::ReadAllText($FixturePath, [System.Text.Encoding]::UTF8)
-$fixtureRecords = @($fixtureText | ConvertFrom-Json)
-if ($fixtureRecords.Count -eq 0) {
-  throw "Site fixture is empty: $FixturePath"
-}
-$excludedModels = @(
-  'contenttypes.contenttype',
-  'auth.permission',
-  'auth.group',
-  'admin.logentry',
-  'sessions.session'
+$python = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
+Require-Path -Path $python -Description 'Project Python runtime'
+$mediaRoot = Join-Path $ProjectRoot 'media'
+$fixtureValidationOutput = @(
+  & $python (Join-Path $ProjectRoot 'scripts\release-fixture.py') validate $FixturePath --project-root $ProjectRoot --media-root $mediaRoot 2>&1
 )
-$unsafeModels = @($fixtureRecords | Where-Object { $_.model -in $excludedModels })
-if ($unsafeModels.Count -gt 0) {
-  throw 'Site fixture contains excluded system records. Re-export it with the safe fixture script before packaging.'
+if ($LASTEXITCODE -ne 0) {
+  $details = ($fixtureValidationOutput | Out-String).Trim()
+  throw "Site fixture failed the release safety contract: $details"
 }
+$fixtureValidationOutput | Write-Output
 
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -130,6 +129,7 @@ try {
     'config',
     'core',
     'scripts',
+    'deployment',
     'frontend\dist',
     'staticfiles'
   )

@@ -62,6 +62,25 @@ function Assert-ProductionEnvironment {
     throw 'DJANGO_ALLOWED_HOSTS must contain at least one host for a release.'
   }
 
+  $csrfTrustedOrigins = [Environment]::GetEnvironmentVariable('DJANGO_CSRF_TRUSTED_ORIGINS', 'Process')
+  if ([string]::IsNullOrWhiteSpace($csrfTrustedOrigins)) {
+    throw 'DJANGO_CSRF_TRUSTED_ORIGINS must contain at least one HTTP/HTTPS origin for a release.'
+  }
+
+  $databaseEngine = [Environment]::GetEnvironmentVariable('DJANGO_DB_ENGINE', 'Process')
+  if ([string]::IsNullOrWhiteSpace($databaseEngine) -or $databaseEngine.Trim().ToLowerInvariant() -ne 'mysql') {
+    throw 'DJANGO_DB_ENGINE must be mysql for a release.'
+  }
+  foreach ($name in @('DJANGO_DB_NAME', 'DJANGO_DB_USER', 'DJANGO_DB_PASSWORD', 'DJANGO_DB_HOST', 'DJANGO_DB_PORT')) {
+    $value = [Environment]::GetEnvironmentVariable($name, 'Process')
+    if ([string]::IsNullOrWhiteSpace($value)) {
+      throw "$name must be set for a release."
+    }
+  }
+  if ([Environment]::GetEnvironmentVariable('DJANGO_DB_PORT', 'Process').Trim() -ne '3306') {
+    throw 'DJANGO_DB_PORT must be 3306 for a release.'
+  }
+
   $secureRedirect = [Environment]::GetEnvironmentVariable('DJANGO_SECURE_SSL_REDIRECT', 'Process')
   $secureRedirectValues = @('1', 'true', 'yes', 'on')
   if ([string]::IsNullOrWhiteSpace($secureRedirect) -or $secureRedirectValues -contains $secureRedirect.Trim().ToLowerInvariant()) {

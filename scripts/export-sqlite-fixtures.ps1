@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($ProjectRoot)) {
   $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 }
+$ProjectRoot = [IO.Path]::GetFullPath($ProjectRoot)
 $engine = [Environment]::GetEnvironmentVariable('DJANGO_DB_ENGINE', 'Process')
 if (-not [string]::IsNullOrWhiteSpace($engine) -and $engine.Trim().ToLowerInvariant() -ne 'sqlite') {
   throw 'Fixture export must run with DJANGO_DB_ENGINE=sqlite.'
@@ -19,14 +20,18 @@ $python = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
 $manage = Join-Path $ProjectRoot 'manage.py'
 if (-not (Test-Path -LiteralPath $python)) { throw "Python runtime not found: $python" }
 if (-not (Test-Path -LiteralPath $manage)) { throw "manage.py not found: $manage" }
+$validator = Join-Path $PSScriptRoot 'release-fixture.py'
+if (-not (Test-Path -LiteralPath $validator -PathType Leaf)) { throw "Release fixture validator not found: $validator" }
 
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-  $OutputPath = Join-Path 'backups' ("site-fixtures-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json')
+  $OutputPath = Join-Path (Join-Path $ProjectRoot 'backups') ("site-fixtures-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json')
 }
 $fixturePath = if ([IO.Path]::IsPathRooted($OutputPath)) { $OutputPath } else { Join-Path $ProjectRoot $OutputPath }
+$fixturePath = [IO.Path]::GetFullPath($fixturePath)
 $fixtureDirectory = Split-Path -Parent $fixturePath
 New-Item -ItemType Directory -Path $fixtureDirectory -Force | Out-Null
 if (Test-Path -LiteralPath $fixturePath) { throw "Refusing to overwrite fixture: $fixturePath" }
+$rawFixturePath = Join-Path $fixtureDirectory ('.' + [IO.Path]::GetFileName($fixturePath) + '.raw-' + [guid]::NewGuid().ToString('N') + '.json')
 
 $mediaSourceWasExplicit = -not [string]::IsNullOrWhiteSpace($MediaSource)
 $mediaSourcePath = if ($mediaSourceWasExplicit -and [IO.Path]::IsPathRooted($MediaSource)) {
@@ -69,10 +74,30 @@ if (Test-Path -LiteralPath $mediaSourcePath) {
 }
 
 try {
+  $savedEnvironment = @{}
+  foreach ($name in @('DJANGO_DB_ENGINE', 'DJANGO_SETTINGS_MODULE', 'PYTHONIOENCODING', 'PYTHONUTF8')) {
+    $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+  }
+  [Environment]::SetEnvironmentVariable('DJANGO_DB_ENGINE', 'sqlite', 'Process')
+  [Environment]::SetEnvironmentVariable('DJANGO_SETTINGS_MODULE', 'config.settings', 'Process')
   $env:PYTHONIOENCODING = 'utf-8'
   $env:PYTHONUTF8 = '1'
-  & $python $manage dumpdata --natural-foreign --natural-primary --exclude contenttypes --exclude auth.permission --exclude auth.user --exclude auth.group --exclude admin.logentry --exclude sessions --indent 2 --output $fixturePath
+  & $python $manage dumpdata core auth.user --indent 2 --output $rawFixturePath
   if ($LASTEXITCODE -ne 0) { throw 'SQLite fixture export failed.' }
+  $validatorArguments = @(
+    $validator,
+    'sanitize',
+    $rawFixturePath,
+    '--output',
+    $fixturePath,
+    '--project-root',
+    $ProjectRoot
+  )
+  if (Test-Path -LiteralPath $mediaSourcePath -PathType Container) {
+    $validatorArguments += @('--media-root', $mediaSourcePath)
+  }
+  & $python @validatorArguments
+  if ($LASTEXITCODE -ne 0) { throw 'Release fixture sanitization or validation failed.' }
   if ($null -ne $mediaDestination) {
     Copy-Item -LiteralPath $mediaSourcePath -Destination $mediaDestination -Recurse
   }
@@ -80,7 +105,21 @@ try {
   if (Test-Path -LiteralPath $fixturePath) {
     Remove-Item -LiteralPath $fixturePath -Force
   }
+  if (Test-Path -LiteralPath $rawFixturePath) {
+    Remove-Item -LiteralPath $rawFixturePath -Force
+  }
   throw
+} finally {
+  if ($null -ne $savedEnvironment) {
+    foreach ($name in $savedEnvironment.Keys) {
+      $value = $savedEnvironment[$name]
+      if ($null -eq $value) {
+        [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+      } else {
+        [Environment]::SetEnvironmentVariable($name, $value, 'Process')
+      }
+    }
+  }
 }
 Write-Output "SQLite fixtures exported: $fixturePath"
 if ($null -ne $mediaDestination) {
