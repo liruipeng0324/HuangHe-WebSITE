@@ -49,7 +49,9 @@ describe('honors page three-screen design', () => {
 
   it('builds the technology screen as a second exhibition carousel from all supplied files', () => {
     assert.equal((technologyGallery.match(/id: '/g) || []).length, 21)
-    assert.match(component, /import \{ technologyGallery \} from '\.\.\/data\/technologyGallery\.js'/)
+    assert.match(component, /siteContent\.content\.technicalAchievements/)
+    assert.match(component, /filteredTechnicalAchievements/)
+    assert.doesNotMatch(component, /import \{ technologyGallery \} from/)
     assert.match(component, /ref="technologyStage"/)
     assert.match(component, /class="honors-stage honors-technology-stage"/)
     assert.match(component, /technologyStagePosition\(index\)/)

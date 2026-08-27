@@ -4,13 +4,13 @@ from tempfile import TemporaryDirectory
 from django import forms
 from django.apps import apps
 from django.contrib import admin
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, models
 from django.db.migrations.loader import MigrationLoader
 from django.test import Client, TestCase, override_settings
 from pathlib import Path
 
 from .models import ContactInquiry
+from .tests_image_fixtures import make_test_image_upload
 
 
 def get_news_model():
@@ -119,7 +119,10 @@ class NewsApiTests(TestCase):
         )
         self.assertEqual(
             set(payload[0]),
-            {'id', 'date', 'tag', 'title', 'summary', 'image', 'content', 'author', 'publishedAt', 'isFeatured'},
+            {
+                'id', 'date', 'tag', 'title', 'summary', 'image', 'imageMeta',
+                'content', 'author', 'publishedAt', 'isFeatured',
+            },
         )
         self.assertEqual(payload[0]['date'], '2026-07-02')
         self.assertEqual(payload[0]['publishedAt'], '2026-07-02T12:00:00+00:00')
@@ -175,18 +178,15 @@ class NewsApiTests(TestCase):
             MEDIA_URL='/media/',
         ):
             news = self.create_news(
-                image=SimpleUploadedFile(
-                    'headline.png',
-                    b'image-bytes',
-                    content_type='image/png',
-                ),
+                image=make_test_image_upload('headline.png'),
             )
             news.refresh_from_db()
 
             response = self.client.get(f'/api/news/{news.pk}/')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()['image'], '/media/news/headline.png')
+        self.assertTrue(response.json()['image'].startswith('/media/optimized/news/'))
+        self.assertTrue(response.json()['image'].endswith('.webp'))
 
 
 class NewsAdminTests(TestCase):

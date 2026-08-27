@@ -1,8 +1,12 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.signals import post_delete, post_save
 from django.utils import timezone
+
+from .services.image_asset import CmsImageAssetMixin
+from .services.image_processing import normalize_partner_image, validate_partner_image_content
 
 
 class ContactInquiry(models.Model):
@@ -57,7 +61,7 @@ class CmsChangeLog(models.Model):
         return f'{self.model_label} {self.object_id} · {self.get_action_display()}'
 
 
-class News(models.Model):
+class News(CmsImageAssetMixin, models.Model):
     STATUS_CHOICES = [
         ('draft', '草稿'),
         ('published', '已发布'),
@@ -112,7 +116,8 @@ HOMEPAGE_SCREEN_HEIGHT_MIN = 60
 HOMEPAGE_SCREEN_HEIGHT_MAX = 140
 
 
-class HomepageScreen(OrderedPublishedContent):
+class HomepageScreen(CmsImageAssetMixin, OrderedPublishedContent):
+    source_image_field = 'background_image'
     key = models.CharField('标识', max_length=80, unique=True)
     title = models.CharField('标题', max_length=200, blank=True, default='')
     label = models.CharField('标签', max_length=200, blank=True, default='')
@@ -221,7 +226,7 @@ class CompanyHighlight(models.Model):
         verbose_name_plural = '公司亮点'
 
 
-class ApplicationScenario(OrderedPublishedContent):
+class ApplicationScenario(CmsImageAssetMixin, OrderedPublishedContent):
     key = models.CharField('标识', max_length=80, unique=True)
     title = models.CharField('名称', max_length=200)
     english_title = models.CharField('英文名称', max_length=200, blank=True, default='')
@@ -236,7 +241,7 @@ class ApplicationScenario(OrderedPublishedContent):
         permissions = [('publish_applicationscenario', 'Can publish application scenario')]
 
 
-class Product(OrderedPublishedContent):
+class Product(CmsImageAssetMixin, OrderedPublishedContent):
     key = models.CharField('标识', max_length=80, unique=True)
     title = models.CharField('产品名称', max_length=200)
     voltage = models.CharField('电压或规格', max_length=200, blank=True, default='')
@@ -370,7 +375,7 @@ for _relation_model in _RELATION_PARENT_FIELDS:
     )
 
 
-class Honor(OrderedPublishedContent):
+class Honor(CmsImageAssetMixin, OrderedPublishedContent):
     key = models.CharField('标识', max_length=80, unique=True)
     title = models.CharField('荣誉或证书名称', max_length=200)
     year = models.PositiveSmallIntegerField('年份', null=True, blank=True)
@@ -385,6 +390,68 @@ class Honor(OrderedPublishedContent):
         permissions = [('publish_honor', 'Can publish honor')]
 
 
+class TechnicalAchievement(CmsImageAssetMixin, OrderedPublishedContent):
+    key = models.CharField('标识', max_length=80, unique=True)
+    title = models.CharField('技术成果名称', max_length=200)
+    category = models.CharField('成果分类', max_length=50, blank=True, default='')
+    description = models.TextField('说明', blank=True, default='')
+    ratio = models.DecimalField(
+        '图片比例',
+        max_digits=6,
+        decimal_places=4,
+        default=1,
+        validators=[MinValueValidator(0.0001)],
+    )
+    image = models.ImageField('图片', upload_to='technology/', max_length=500, blank=True, default='')
+    legacy_image_path = models.CharField('旧图片路径', max_length=500, blank=True, default='')
+
+    class Meta:
+        verbose_name = '技术实力成果'
+        verbose_name_plural = '技术实力成果'
+        permissions = [('publish_technicalachievement', 'Can publish technical achievement')]
+
+
+class Partner(CmsImageAssetMixin, OrderedPublishedContent):
+    key = models.CharField('标识', max_length=80, unique=True)
+    name = models.CharField('企业名称', max_length=200)
+    description = models.TextField('说明', blank=True, default='')
+    image = models.ImageField('图片', upload_to='partners/', max_length=500, blank=True, default='')
+    legacy_image_path = models.CharField('旧图片路径', max_length=500, blank=True, default='')
+
+    def _has_pending_image_upload(self):
+        source = self._source_file()
+        source_name = self._field_name(source)
+        if not source_name or source_name.startswith(('/cable-assets/', 'cable-assets/')):
+            return False
+        previous_source_name, _previous_optimized_name = self._previous_state()
+        return (
+            source_name != previous_source_name
+            or not getattr(source, '_committed', True)
+        )
+
+    def clean(self):
+        super().clean()
+        if not self._has_pending_image_upload():
+            return
+        try:
+            validate_partner_image_content(self._source_file())
+        except ValidationError as exc:
+            raise ValidationError({'image': exc.messages}) from exc
+
+    def ensure_image_variant(self):
+        if self._has_pending_image_upload():
+            source_name, normalized_image = normalize_partner_image(self._source_file())
+            self.image.save(source_name, normalized_image, save=False)
+            self._clear_image_metadata()
+        return super().ensure_image_variant()
+
+    class Meta:
+        ordering = ['sort_order', 'pk']
+        verbose_name = '合作伙伴'
+        verbose_name_plural = '合作伙伴'
+        permissions = [('publish_partner', 'Can publish partner')]
+
+
 PAGE_KEY_CHOICES = [
     ('about', '关于我们'),
     ('market', '市场服务'),
@@ -392,7 +459,7 @@ PAGE_KEY_CHOICES = [
 ]
 
 
-class PageSection(OrderedPublishedContent):
+class PageSection(CmsImageAssetMixin, OrderedPublishedContent):
     page_key = models.CharField('页面', max_length=20, choices=PAGE_KEY_CHOICES)
     section_key = models.CharField('区块标识', max_length=80)
     title = models.CharField('区块标题', max_length=200, blank=True, default='')

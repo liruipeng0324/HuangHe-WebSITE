@@ -1,7 +1,6 @@
 from datetime import timedelta
 from tempfile import TemporaryDirectory
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TransactionTestCase, override_settings
@@ -22,6 +21,7 @@ from .models import (
     ProductTag,
     ScenarioProduct,
 )
+from .tests_image_fixtures import make_test_image_upload
 
 try:
     from .models import HomepageScreen
@@ -264,8 +264,8 @@ class CmsModelTests(TransactionTestCase):
                 key='uploaded',
                 title='上传图',
                 legacy_image_path='/cable-assets/old.png',
-                image=SimpleUploadedFile('new.png', b'image', content_type='image/png'),
+                image=make_test_image_upload('new.png'),
             )
             self.assertEqual(resolve_content_image(legacy), '/cable-assets/legacy.png')
             self.assertEqual(resolve_content_image(empty), '')
-            self.assertTrue(resolve_content_image(uploaded).startswith('/media/products/'))
+            self.assertTrue(resolve_content_image(uploaded).startswith('/media/optimized/product/'))

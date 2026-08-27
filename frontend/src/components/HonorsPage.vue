@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createGsapContext, gsap, prefersReducedMotion } from '../animations/gsap.js'
 import { useSiteContent } from '../composables/useSiteContent.js'
 import { honorGallery } from '../data/honorGallery.js'
-import { technologyGallery } from '../data/technologyGallery.js'
+import { applyNaturalImageRatio, getImageRatio } from '../utils/imagePresentation.js'
 
 defineEmits(['open-inquiry'])
 const siteContent = useSiteContent()
@@ -45,14 +45,14 @@ function normaliseCmsHonor(item, index) {
   if (!title || !image) return null
 
   const legacyPresentation = honorPresentationById.get(id)
-  const ratio = Number(record.ratio)
+  const ratio = getImageRatio(record, 1)
   return {
     ...record,
     id,
     title,
     image,
     orientation: record.orientation || legacyPresentation?.orientation || (ratio > 1 ? 'landscape' : 'portrait'),
-    ratio: Number.isFinite(ratio) && ratio > 0 ? ratio : legacyPresentation?.ratio || 1,
+    ratio,
   }
 }
 
@@ -60,6 +60,36 @@ const filteredHonors = computed(() => {
   const honors = siteContent.content.honors
   return Array.isArray(honors)
     ? honors.map(normaliseCmsHonor).filter(Boolean)
+    : []
+})
+
+function normaliseCmsTechnology(item, index) {
+  const record = item && typeof item === 'object' ? item : {}
+  const id = String(record.key || record.id || `cms-technology-${index + 1}`)
+  const title = typeof record.title === 'string' ? record.title.trim() : ''
+  const image = typeof record.image === 'string' ? record.image.trim() : ''
+  if (!title || !image) return null
+
+  const ratio = getImageRatio(record, 1)
+  return {
+    ...record,
+    id,
+    title,
+    image,
+    ratio: Number.isFinite(ratio) && ratio > 0 ? ratio : 1,
+  }
+}
+
+function syncImageRatio(event, item) {
+  const ratio = applyNaturalImageRatio(event, item.ratio)
+  item.ratio = ratio
+  event.currentTarget.parentElement?.style.setProperty('--honor-ratio', String(ratio))
+}
+
+const filteredTechnicalAchievements = computed(() => {
+  const achievements = siteContent.content.technicalAchievements
+  return Array.isArray(achievements)
+    ? achievements.map(normaliseCmsTechnology).filter(Boolean)
     : []
 })
 
@@ -140,7 +170,7 @@ watch(filteredHonors, () => {
 }, { flush: 'post' })
 
 function technologyStagePosition(index) {
-  const length = technologyGallery.length
+  const length = filteredTechnicalAchievements.value.length
   if (!length) return 'hidden'
   if (index === activeTechnologyIndex.value) return 'active'
   if (index === (activeTechnologyIndex.value - 1 + length) % length) return 'prev'
@@ -156,7 +186,7 @@ function technologyTargetFor(index) {
   if (position === 'prev') return { x: -distance, scale: 0.66, autoAlpha: 0.54, zIndex: 2, pointerEvents: 'auto' }
   if (position === 'next') return { x: distance, scale: 0.66, autoAlpha: 0.54, zIndex: 2, pointerEvents: 'auto' }
 
-  const length = technologyGallery.length
+  const length = filteredTechnicalAchievements.value.length
   const forward = (index - activeTechnologyIndex.value + length) % length
   const direction = forward < length / 2 ? 1 : -1
   return { x: direction * distance * 1.45, scale: 0.48, autoAlpha: 0, zIndex: 1, pointerEvents: 'none' }
@@ -187,17 +217,28 @@ function layoutTechnologyStage({ instant = false } = {}) {
 }
 
 function selectTechnology(index) {
-  if (index === activeTechnologyIndex.value || !technologyGallery.length) return
+  if (index === activeTechnologyIndex.value || !filteredTechnicalAchievements.value.length) return
   activeTechnologyIndex.value = index
   restartAutoplay('technology')
   nextTick(() => layoutTechnologyStage())
 }
 
 function stepTechnology(direction) {
-  const length = technologyGallery.length
+  const length = filteredTechnicalAchievements.value.length
   if (length < 2) return
   selectTechnology((activeTechnologyIndex.value + direction + length) % length)
 }
+
+watch(filteredTechnicalAchievements, () => {
+  activeTechnologyIndex.value = Math.min(
+    activeTechnologyIndex.value,
+    Math.max(filteredTechnicalAchievements.value.length - 1, 0),
+  )
+  nextTick(() => {
+    layoutTechnologyStage({ instant: true })
+    observeStages()
+  })
+}, { flush: 'post' })
 
 function autoplayNow() {
   return window.performance?.now?.() ?? Date.now()
@@ -448,6 +489,7 @@ onBeforeUnmount(() => {
                 v-if="stagePosition(index) !== 'hidden'"
                 :src="item.image"
                 :alt="item.title"
+                @load="syncImageRatio($event, item)"
                 :loading="stagePosition(index) === 'active' ? 'eager' : 'lazy'"
               />
             </span>
@@ -481,6 +523,7 @@ onBeforeUnmount(() => {
     </section>
 
     <section
+      v-if="filteredTechnicalAchievements.length"
       id="technology"
       class="honors-screen honors-screen--technology section-pad"
       aria-labelledby="honors-technology-title"
@@ -507,7 +550,7 @@ onBeforeUnmount(() => {
           <div class="honors-stage-light" aria-hidden="true"></div>
 
           <button
-            v-for="(item, index) in technologyGallery"
+            v-for="(item, index) in filteredTechnicalAchievements"
             :key="item.id"
             type="button"
             class="honors-stage-item technology-stage-item"
@@ -520,7 +563,7 @@ onBeforeUnmount(() => {
             :tabindex="mobileGalleryMode || technologyStagePosition(index) === 'active' ? 0 : -1"
             :aria-current="technologyStagePosition(index) === 'active' ? 'true' : undefined"
             :aria-posinset="index + 1"
-            :aria-setsize="technologyGallery.length"
+            :aria-setsize="filteredTechnicalAchievements.length"
             @click="selectTechnology(index)"
           >
             <span class="honors-stage-frame technology-stage-frame">
@@ -528,6 +571,7 @@ onBeforeUnmount(() => {
                 v-if="technologyStagePosition(index) !== 'hidden'"
                 :src="item.image"
                 :alt="item.title"
+                @load="syncImageRatio($event, item)"
                 :loading="technologyStagePosition(index) === 'active' ? 'eager' : 'lazy'"
               />
             </span>
@@ -745,7 +789,9 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
+  object-fit: contain;
+  max-width: 100%;
+  max-height: 100%;
   background: #fdfefe;
   border-radius: 7px;
   box-shadow: 0 2px 7px rgba(20, 55, 78, .12);

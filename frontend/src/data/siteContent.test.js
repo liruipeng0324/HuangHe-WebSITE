@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { applicationScenarios, companyProfile, honorItems, newsItems, productCatalog, rootNavigation } from './siteContent.js'
+import { applicationScenarios, companyProfile, honorItems, newsItems, partners, productCatalog, rootNavigation } from './siteContent.js'
 
 const productKeys = ['10kv-power-cable', '35kv-power-cable', 'low-voltage-power-cable', 'control-cable', 'overhead-insulated-conductor', 'aluminum-stranded-conductor', 'mineral-insulated-cable', 'building-wire', 'branch-cable', 'photovoltaic-cable']
 const productTitles = ['10KV电力电缆', '35KV电力电缆', '低压电力电缆', '控制电缆', '架空绝缘导线', '钢芯铝绞线', '矿物绝缘电缆', '布电线', '预分支电缆', '光伏电缆']
@@ -48,5 +48,25 @@ describe('site content data', () => {
     assert.ok(Array.isArray(companyProfile.highlights) && companyProfile.highlights.length > 0)
     assert.equal(Object.hasOwn(companyProfile, 'foundedYear'), false)
     assert.equal(Object.hasOwn(companyProfile, 'stats'), false)
+  })
+
+  it('defines the fourteen local partner assets for offline rendering', () => {
+    assert.deepEqual(partners.map(({ key }) => key), [
+      'baowu',
+      'state-grid',
+      'national-energy',
+      'powerchina',
+      'china-unicom',
+      'energy-china',
+      'petrochina',
+      'wuhan-railway',
+      'shanhe-group',
+      'jieneng-electric',
+      'vanke',
+      'worldwide',
+      'cccc-third-construction',
+      'baosteel',
+    ])
+    assert.ok(partners.every(({ name, image }) => name && image.startsWith('/cable-assets/partners/')))
   })
 })

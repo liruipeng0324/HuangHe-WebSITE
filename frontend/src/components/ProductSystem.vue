@@ -926,7 +926,9 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  max-width: 100%;
+  max-height: 100%;
   transition: transform 500ms cubic-bezier(.2, .7, .2, 1);
 }
 

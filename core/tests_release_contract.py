@@ -50,6 +50,7 @@ print(json.dumps({
                 'DJANGO_DEBUG': '0',
                 'DJANGO_SECRET_KEY': VALID_RELEASE_SECRET_KEY,
                 'DJANGO_ALLOWED_HOSTS': 'release.example',
+                'DJANGO_DB_ENGINE': 'sqlite',
                 'DJANGO_SECURE_SSL_REDIRECT': '1',
                 'DJANGO_SESSION_COOKIE_SECURE': '1',
                 'DJANGO_CSRF_COOKIE_SECURE': '1',

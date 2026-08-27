@@ -1,48 +1,24 @@
-# Task 1: Establish the release gate and baseline contract
+# Task 1 brief: reusable backend image asset processing
 
-Read this first. This is the exact Task 1 scope from the approved plan.
+Read the full plan at `docs/superpowers/plans/2026-08-25-unified-cms-image-adaptation.md` first. You own only Task 1.
 
-## Goal
+Goal: add a reusable Django/Pillow image asset layer for every CMS upload model. New uploads must preserve the original source, record actual width/height/ratio, and create a WebP derivative with a 2400px long-edge cap and quality 88. Correct EXIF orientation before deriving. The implementation must support `News`, `HomepageScreen.background_image`, `ApplicationScenario`, `Product`, `Honor`, `TechnicalAchievement`, and `PageSection`.
 
-Create a stable frontend test command and deterministic Django release-contract tests without changing business behavior.
+Allowed write scope:
+- `core/services/image_processing.py`
+- `core/services/image_asset.py`
+- `core/models.py`
+- `core/tests_image_processing.py`
+- `core/migrations/0012_cms_image_assets.py`
 
-## Allowed files
+Do not modify API serializers, views, frontend files, unrelated tests, project configuration, or user changes. You are not alone in this repo; do not reset, checkout, or revert other work.
 
-- Create `frontend/scripts/run-tests.mjs`.
-- Create `frontend/scripts/run-tests.test.mjs`.
-- Modify `frontend/package.json` only for test/check scripts.
-- Create `core/tests_release_contract.py`.
+Required interfaces:
+- `inspect_image(file_obj)` returns `width`, `height`, `ratio`.
+- `build_web_variant(file_obj, model_name)` returns `(unique_webp_name, ContentFile)`.
+- `resolve_image_metadata(instance)` returns a metadata dictionary or `None`.
+- `CmsImageAssetMixin` provides `image_width`, `image_height`, `image_ratio`, `optimized_image`, `source_image_field`, and `ensure_image_variant()`; its save hook processes changed/new uploads and clears derivative metadata on removal.
 
-## Prohibited files and behavior
+TDD is mandatory: write focused tests first, run them and observe the expected failure, then implement the minimum code and rerun them. Use real Pillow image fixtures, not invalid byte stubs. The original source file must remain unchanged. Make the migration deterministic and run the focused test plus `manage.py check` and `makemigrations --check --dry-run` before reporting.
 
-- Do not modify existing Vue components, CSS, Django views, models, migrations, database, or user-owned modified files.
-- Do not reset, clean, stash, or commit the existing dirty workspace.
-- Canonical contact email is `1084697549@qq.com`.
-
-## Required behavior
-
-1. `npm run test` in `frontend/` invokes Node's test runner with TAP output and forwards the child exit status.
-2. `npm run test:focused` invokes `node --test`.
-3. `npm run check:release` invokes frontend test then build.
-4. Django release-contract tests cover the canonical contact email and deterministic production setting checks without mutating `db.sqlite3`.
-
-## TDD sequence
-
-1. Add the smallest runner test and release-contract tests.
-2. Run them and report the expected RED failures.
-3. Add the minimal runner, package scripts, and Django test implementation.
-4. Run focused tests and then the existing backend test suite.
-
-## Verification
-
-```powershell
-node --test frontend/scripts/run-tests.test.mjs
-.\.venv\Scripts\python.exe manage.py test core.tests_release_contract
-npm.cmd --prefix frontend run test
-```
-
-The full frontend suite may still fail in existing responsive/theme suites; report exact counts. Do not edit those unrelated failures in this task.
-
-## Report
-
-Write a concise report to `.superpowers/sdd/task-1-report.md` containing status, changed files, RED command/output, GREEN command/output, full-test result, and concerns. Do not commit because the current checkout contains user-owned uncommitted changes.
+Write a full report to `.superpowers/sdd/technical-image-backend-report.md` with status, changed files, exact commands and results, migration name, and concerns. Return only a short summary after writing the report.

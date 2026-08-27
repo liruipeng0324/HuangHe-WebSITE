@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 set "PROJECT_ROOT=%~dp0"
 set "SITE_URL=http://127.0.0.1:8000/"
-set "SERVER_HOST=0.0.0.0"
+set "SERVER_HOST=127.0.0.1"
 set "SERVER_PORT=8000"
 set "MANAGE_FILE=%PROJECT_ROOT%manage.py"
 set "SERVER_PROBE=%PROJECT_ROOT%scripts\check-local-server.ps1"
@@ -55,7 +55,7 @@ if errorlevel 1 (
 rem Distinguish a healthy server, a free port, and an unhealthy occupied port.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%SERVER_PROBE%" -Port %SERVER_PORT% -Url "%SITE_URL%" -TimeoutSec 5
 set "SERVER_STATE=%ERRORLEVEL%"
-if "%SERVER_STATE%"=="0" goto :open_site
+if "%SERVER_STATE%"=="0" goto :existing_server
 if "%SERVER_STATE%"=="2" goto :start_server
 if "%SERVER_STATE%"=="3" goto :port_occupied
 echo [ERROR] Server preflight failed with exit code %SERVER_STATE%.
@@ -64,7 +64,8 @@ exit /b 1
 
 :start_server
 echo Starting HuangHe Django server...
-start "HuangHe Django Server" cmd /k "cd /d "%PROJECT_ROOT%" && set "PYTHONPATH=%PYTHONPATH%" && "%PYTHON_EXE%" "%MANAGE_FILE%" runserver %SERVER_HOST%:%SERVER_PORT% --noreload"
+set "LOCAL_PYTHON_EXE=%PYTHON_EXE%"
+start "HuangHe Django Server" cmd /k "cd /d "%PROJECT_ROOT%" && set "PYTHONPATH=%PYTHONPATH%" && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PROJECT_ROOT%scripts\start-production.ps1" -LocalDevelopment -BindHost "%SERVER_HOST%" -Port %SERVER_PORT%"
 
 set /a ATTEMPTS=0
 :wait_for_server
@@ -83,6 +84,13 @@ goto :wait_for_server
 :port_occupied
 echo [ERROR] Port %SERVER_PORT% is occupied, but the website is not healthy.
 echo Stop or repair the process reported above, then run this script again.
+pause
+exit /b 1
+
+:existing_server
+echo [ERROR] A server is already healthy on port %SERVER_PORT%.
+echo Its database identity cannot be verified from this launcher, so it will not be opened.
+echo Stop the existing Django server, then run this script again to enforce MySQL.
 pause
 exit /b 1
 

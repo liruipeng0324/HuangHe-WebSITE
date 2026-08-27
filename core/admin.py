@@ -15,12 +15,15 @@ from .models import (
     HomepageScreen,
     News,
     PageSection,
+    Partner,
     Product,
     ProductCategory,
     ProductFeature,
     ProductTag,
     ScenarioProduct,
+    TechnicalAchievement,
 )
+from .services.image_url import resolve_image_url
 
 
 class CmsAdminMixin:
@@ -110,15 +113,7 @@ class CmsAdminMixin:
 
     @admin.display(description='图片缩略图', ordering='image')
     def image_thumbnail(self, obj):
-        image = getattr(obj, 'image', None)
-        image_url = ''
-        if image:
-            try:
-                image_url = image.url
-            except (AttributeError, ValueError):
-                image_url = ''
-        if not image_url:
-            image_url = getattr(obj, 'legacy_image_path', '')
+        image_url = resolve_image_url(obj)
         if not image_url:
             return '-'
         return format_html(
@@ -357,6 +352,32 @@ class HonorAdmin(CmsAdminMixin, admin.ModelAdmin):
     list_filter = ('status', 'category', 'year')
     search_fields = ('key', 'title', 'category', 'description')
     ordering = ('-year', 'sort_order', '-updated_at')
+
+
+@admin.register(TechnicalAchievement)
+class TechnicalAchievementAdmin(CmsAdminMixin, admin.ModelAdmin):
+    list_display = (
+        'key',
+        'title',
+        'image_thumbnail',
+        'category',
+        'ratio',
+        'status',
+        'sort_order',
+        'created_at',
+        'updated_at',
+    )
+    list_filter = ('status', 'category')
+    search_fields = ('key', 'title', 'category', 'description')
+    ordering = ('sort_order', 'pk')
+
+
+@admin.register(Partner)
+class PartnerAdmin(CmsAdminMixin, admin.ModelAdmin):
+    list_display = ('key', 'name', 'image_thumbnail', 'status', 'sort_order', 'created_at', 'updated_at')
+    list_filter = ('status',)
+    search_fields = ('key', 'name', 'description')
+    ordering = ('sort_order', 'pk')
 
 
 @admin.register(PageSection)

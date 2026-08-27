@@ -30,7 +30,7 @@ async function loadNewsHighlights() {
   }
 }
 
-function handleLeadImageError(event) {
+function handleNewsImageError(event) {
   if (event.target.dataset.fallbackApplied) return
   event.target.dataset.fallbackApplied = 'true'
   event.target.src = fallbackImage
@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
           :alt="featuredItem.title"
           loading="lazy"
           decoding="async"
-          @error="handleLeadImageError"
+          @error="handleNewsImageError"
         >
         <div class="news-feature-overlay">
           <p class="news-card-meta">{{ featuredItem.tag }} · {{ featuredItem.date }}</p>
@@ -98,14 +98,20 @@ onBeforeUnmount(() => {
       <div class="news-list-card news-desk-timeline">
         <div class="news-desk-timeline-head"><p class="kicker">LATEST NEWS</p><span>{{ latestItems[0]?.date?.slice(0, 4) || items[0]?.date?.slice(0, 4) || '—' }}</span></div>
         <a
-          v-for="(item, index) in latestItems"
+          v-for="item in latestItems"
           :key="`latest-${item.date}-${item.title}`"
           class="news-desk-event-row"
-          :class="{ 'news-desk-event-row--active': index === 0 }"
           :href="`/news/${item.id}/`"
         >
           <time>{{ item.date.slice(5) }}</time>
-          <span class="news-desk-node" aria-hidden="true"></span>
+          <img
+            class="news-desk-event-image"
+            :src="item.image || fallbackImage"
+            :alt="item.title"
+            loading="lazy"
+            decoding="async"
+            @error="handleNewsImageError"
+          >
           <span class="news-desk-event-copy">
             <b>{{ item.tag }}</b>
             <strong>{{ item.title }}</strong>

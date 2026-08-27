@@ -1,5 +1,7 @@
 import { applicationScenarioPresentation } from './applicationScenarios.js'
 
+import { technologyGallery } from './technologyGallery.js'
+
 const cableAssetPath = (fileName) => `/cable-assets/${fileName}`
 
 export const productCatalog = [
@@ -355,6 +357,23 @@ export const honorItems = [
 
 export const honors = honorItems
 
+export const partners = [
+  { key: 'baowu', name: '宝武集团', description: '', image: cableAssetPath('partners/normalized/宝武集团.png') },
+  { key: 'state-grid', name: '国家电网', description: '', image: cableAssetPath('partners/normalized/国家电网.png') },
+  { key: 'national-energy', name: '国家能源集团', description: '', image: cableAssetPath('partners/normalized/国家能源集团.png') },
+  { key: 'powerchina', name: '中国电建', description: '', image: cableAssetPath('partners/normalized/中国电建.png') },
+  { key: 'china-unicom', name: '中国联通', description: '', image: cableAssetPath('partners/normalized/中国联通.png') },
+  { key: 'energy-china', name: '中国能建', description: '', image: cableAssetPath('partners/normalized/中国能建.png') },
+  { key: 'petrochina', name: '中国石油', description: '', image: cableAssetPath('partners/normalized/中国石油.png') },
+  { key: 'wuhan-railway', name: '武汉铁路局', description: '', image: cableAssetPath('partners/normalized/武汉铁路局.png') },
+  { key: 'shanhe-group', name: '山河集团', description: '', image: cableAssetPath('partners/normalized/山河集团.png') },
+  { key: 'jieneng-electric', name: '捷能电力', description: '', image: cableAssetPath('partners/normalized/捷能电力.png') },
+  { key: 'vanke', name: '万科', description: '', image: cableAssetPath('partners/normalized/万科.png') },
+  { key: 'worldwide', name: 'Worldwide', description: '', image: cableAssetPath('partners/normalized/Worldwide.png') },
+  { key: 'cccc-third-construction', name: '中建三局第一建设工程有限公司', description: '', image: cableAssetPath('partners/normalized/中建三局第一建设工程.png') },
+  { key: 'baosteel', name: '宝钢', description: '', image: cableAssetPath('partners/normalized/宝钢.png') },
+]
+
 export const companyProfile = {
   name: '武汉市黄鹤电线电缆一厂有限公司',
   englishName: 'Wuhan Huanghe Cable Factory Co., Ltd.',
@@ -423,6 +442,19 @@ export const defaultSiteContent = {
   applicationScenarios,
   productCategories,
   honors,
+  partners,
+  technicalAchievements: technologyGallery.map(({ id, title, image, ratio }) => ({
+    key: id,
+    title,
+    category: id.startsWith('digital-') || id.startsWith('process-')
+      ? '平台系统'
+      : id.startsWith('standard-')
+        ? '企业标准'
+        : '专利成果',
+    description: '',
+    image,
+    ratio,
+  })),
   pageSections,
   homepageScreens,
 }
@@ -435,6 +467,7 @@ export default {
   newsItems,
   honorItems,
   honors,
+  technicalAchievements: defaultSiteContent.technicalAchievements,
   companyProfile,
   pageSections,
   homepageScreens,

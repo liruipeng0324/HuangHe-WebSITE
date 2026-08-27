@@ -471,7 +471,7 @@ function setupInternalPageReveal(scope) {
   // Keep MarketNetwork's map timeline isolated while revealing the following
   // partner and project sections as they enter the viewport.
   reveal('.market-partners .market-partner-wall-heading', { from: { x: -42, y: 0 } })
-  reveal('.market-partners .market-partner-logo-sheet', { from: { x: 42, y: 0 } })
+  reveal('.market-partners .market-partner-grid', { from: { x: 42, y: 0 } })
   reveal('.market-projects .market-project-heading', { from: { x: -42, y: 0 } })
   reveal('.market-projects .market-project-featured', { from: { y: 44 } })
   reveal('.market-project-archive .market-project-archive-header', { from: { x: -42, y: 0 } })

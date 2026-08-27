@@ -11,11 +11,13 @@ from ..models import (
     Honor,
     HomepageScreen,
     PageSection,
+    Partner,
     Product,
     ProductCategory,
     ProductFeature,
     ProductTag,
     ScenarioProduct,
+    TechnicalAchievement,
 )
 
 
@@ -30,8 +32,10 @@ class PublishedContent:
     scenarios: list
     categories: list
     honors: list
+    technical_achievements: list
     page_sections: list
     homepage_screens: list
+    partners: list
     scenario_product_keys: dict
     product_scenario_keys: dict
     category_product_keys: dict
@@ -77,6 +81,10 @@ def get_published_honors():
     return list(Honor.objects.filter(status='published').order_by('sort_order', 'pk'))
 
 
+def get_published_technical_achievements():
+    return list(TechnicalAchievement.objects.filter(status='published').order_by('sort_order', 'pk'))
+
+
 def get_published_page_sections():
     return list(PageSection.objects.filter(status='published').order_by('sort_order', 'pk'))
 
@@ -86,6 +94,10 @@ def get_published_homepage_screens():
         HomepageScreen.objects.filter(status='published', is_visible=True)
         .order_by('sort_order', 'pk')
     )
+
+
+def get_published_partners():
+    return list(Partner.objects.filter(status='published').order_by('sort_order', 'pk'))
 
 
 def get_published_relations(products, scenarios, categories):
@@ -127,8 +139,10 @@ def query_published_content():
     scenarios = get_published_scenarios()
     categories = get_published_categories()
     honors = get_published_honors()
+    technical_achievements = get_published_technical_achievements()
     page_sections = get_published_page_sections()
     homepage_screens = get_published_homepage_screens()
+    partners = get_published_partners()
     relations = get_published_relations(products, scenarios, categories)
     return PublishedContent(
         company_profile=company_profile,
@@ -136,7 +150,9 @@ def query_published_content():
         scenarios=scenarios,
         categories=categories,
         honors=honors,
+        technical_achievements=technical_achievements,
         page_sections=page_sections,
         homepage_screens=homepage_screens,
+        partners=partners,
         **relations,
     )

@@ -7,6 +7,7 @@ import {
   companyProfile,
   defaultSiteContent,
   honorItems,
+  partners,
   productCatalog,
 } from './siteContent.js'
 import { loadSiteContent, resetSiteContentCache } from './cmsContent.js'
@@ -17,8 +18,10 @@ const contentKeys = [
   'applicationScenarios',
   'productCategories',
   'honors',
+  'technicalAchievements',
   'pageSections',
   'homepageScreens',
+  'partners',
 ]
 
 function createPayload(overrides = {}) {
@@ -30,6 +33,14 @@ function createPayload(overrides = {}) {
     applicationScenarios: [{ key: 'cms-scenario', title: '后台场景', relatedProductKeys: [] }],
     productCategories: [{ key: 'cms-category', title: '后台分类', productKeys: [] }],
     honors: [{ key: 'cms-honor', title: '后台荣誉' }],
+    technicalAchievements: [{
+      key: 'cms-technical',
+      title: '后台技术成果',
+      category: '企业标准',
+      description: '后台说明',
+      image: '/media/technology/cms.png',
+      ratio: 0.707,
+    }],
     pageSections: { about: {}, market: {}, contact: {} },
     homepageScreens: [
       {
@@ -43,6 +54,13 @@ function createPayload(overrides = {}) {
         sortOrder: 10,
       },
     ],
+    partners: [{
+      key: 'cms-partner',
+      name: '后台合作企业',
+      description: '合作伙伴说明',
+      image: '/media/partners/cms.png',
+      imageMeta: null,
+    }],
     ...overrides,
   }
 }
@@ -73,8 +91,10 @@ describe('CMS site content loader', () => {
     assert.deepEqual(result.content.applicationScenarios, payload.applicationScenarios)
     assert.deepEqual(result.content.productCategories, payload.productCategories)
     assert.deepEqual(result.content.honors, payload.honors)
+    assert.deepEqual(result.content.technicalAchievements, payload.technicalAchievements)
     assert.deepEqual(result.content.pageSections, payload.pageSections)
     assert.deepEqual(result.content.homepageScreens, payload.homepageScreens)
+    assert.deepEqual(result.content.partners, payload.partners)
   })
 
   it('preserves legal CMS empty arrays instead of restoring static collections', async () => {
@@ -84,6 +104,8 @@ describe('CMS site content loader', () => {
       applicationScenarios: [],
       productCategories: [],
       honors: [],
+      technicalAchievements: [],
+      partners: [],
     })))
 
     assert.equal(result.source, 'cms')
@@ -91,6 +113,8 @@ describe('CMS site content loader', () => {
     assert.deepEqual(result.content.applicationScenarios, [])
     assert.deepEqual(result.content.productCategories, [])
     assert.deepEqual(result.content.honors, [])
+    assert.deepEqual(result.content.technicalAchievements, [])
+    assert.deepEqual(result.content.partners, [])
     assert.notDeepEqual(result.content.productCatalog, productCatalog)
     assert.notDeepEqual(result.content.applicationScenarios, applicationScenarios)
     assert.notDeepEqual(result.content.honors, honorItems)
@@ -107,10 +131,12 @@ describe('CMS site content loader', () => {
     assert.deepEqual(result.content.productCatalog, productCatalog)
     assert.deepEqual(result.content.applicationScenarios, applicationScenarios)
     assert.deepEqual(result.content.honors, honorItems)
+    assert.deepEqual(result.content.technicalAchievements, defaultSiteContent.technicalAchievements)
     assert.deepEqual(result.content.companyProfile, companyProfile)
     assert.deepEqual(result.content.productCategories, defaultSiteContent.productCategories)
     assert.deepEqual(result.content.pageSections, defaultSiteContent.pageSections)
     assert.deepEqual(result.content.homepageScreens, defaultSiteContent.homepageScreens)
+    assert.deepEqual(result.content.partners, partners)
   })
 
   it('returns the complete static content shape for a non-2xx response', async () => {
@@ -171,6 +197,16 @@ describe('CMS site content loader', () => {
 
     assert.equal(result.source, 'cms')
     assert.deepEqual(result.content.homepageScreens, defaultSiteContent.homepageScreens)
+  })
+
+  it('keeps static technology achievements for legacy CMS payloads without the new field', async () => {
+    const payload = createPayload()
+    delete payload.technicalAchievements
+
+    const result = await loadSiteContent(async () => createResponse(payload))
+
+    assert.equal(result.source, 'cms')
+    assert.deepEqual(result.content.technicalAchievements, defaultSiteContent.technicalAchievements)
   })
 
   it('shares one request promise across concurrent and repeated calls', async () => {

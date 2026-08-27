@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from .models import ContactInquiry, News
+from .services.image_url import resolve_image_metadata, resolve_image_url
 
 FRONTEND_INDEX = Path(__file__).resolve().parent.parent / 'frontend' / 'dist' / 'index.html'
 MAX_CONTACT_BODY_BYTES = 16384
@@ -21,13 +22,7 @@ PHONE_PATTERN = re.compile(r'^\+?[0-9][0-9\s().-]{6,39}$')
 
 
 def _news_image_url(news):
-    image = news.image
-    image_name = str(image or '')
-    if not image_name:
-        return ''
-    if image_name.startswith('/cable-assets/'):
-        return image_name
-    return image.url
+    return resolve_image_url(news)
 
 
 @ensure_csrf_cookie
@@ -136,6 +131,7 @@ def _news_payload(news):
         'title': news.title,
         'summary': news.summary,
         'image': _news_image_url(news),
+        'imageMeta': resolve_image_metadata(news),
         'content': news.content,
         'author': news.author,
         'publishedAt': published_at.isoformat() if published_at else None,

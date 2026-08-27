@@ -40,9 +40,27 @@ describe('screen 5 news and events', () => {
     assert.match(style, /\.home-main > \.news-highlights \.section-heading-row \.text-link[\s\S]*?min-height:\s*44px/)
     assert.doesNotMatch(component, /fromTo\('\.news-desk-empty'/)
     assert.match(style, /\.news-desk-event-row/)
-    assert.match(style, /\.news-desk-node/)
+    assert.doesNotMatch(component, /news-desk-node/)
     assert.match(style, /prefers-reduced-motion/)
     assert.doesNotMatch(component, /index === 0 \? 'NEXT EVENT'/)
+  })
+  it('renders backend news images as compact thumbnails in the latest feed', () => {
+    assert.match(component, /class="news-desk-event-image"/)
+    assert.match(component, /:src="item\.image \|\| fallbackImage"/)
+    assert.match(component, /:alt="item\.title"/)
+    assert.match(component, /@error="handleNewsImageError"/)
+    assert.match(style, /\.news-desk-event-image\s*\{[\s\S]*object-fit:\s*cover/)
+  })
+  it('gives the thumbnail the former node column and removes the decorative node state', () => {
+    assert.doesNotMatch(component, /news-desk-event-row--active/)
+    assert.match(style, /grid-template-columns:\s*52px 112px minmax\(0, 1fr\)/)
+    assert.match(style, /\.news-desk-event-image\s*\{[\s\S]*width:\s*112px[\s\S]*height:\s*64px/)
+    assert.doesNotMatch(style, /\.news-desk-node\s*\{/)
+    assert.doesNotMatch(style, /news-desk-event-row--active \.news-desk-node/)
+  })
+  it('keeps legacy timeline link rules from overriding the thumbnail grid', () => {
+    assert.match(style, /\.news-desk-timeline a:not\(\.news-desk-event-row\)/)
+    assert.match(style, /\.news-list-card a:not\(\.news-desk-event-row\)/)
   })
   it('uses the generated background image behind the news and events content', () => {
     assert.equal(existsSync(newsBackground), true)

@@ -15,11 +15,13 @@ from .models import (
     Honor,
     HomepageScreen,
     PageSection,
+    Partner,
     Product,
     ProductCategory,
     ProductFeature,
     ProductTag,
     ScenarioProduct,
+    TechnicalAchievement,
 )
 
 
@@ -35,7 +37,9 @@ class SeedSiteContentCommandTests(TransactionTestCase):
         CompanyHighlight.objects.all().delete()
         CompanyProfile.objects.all().delete()
         Honor.objects.all().delete()
+        TechnicalAchievement.objects.all().delete()
         PageSection.objects.all().delete()
+        Partner.objects.all().delete()
         HomepageScreen.objects.all().delete()
 
     @staticmethod
@@ -51,8 +55,10 @@ class SeedSiteContentCommandTests(TransactionTestCase):
             'scenario_products': ScenarioProduct.objects.count(),
             'category_products': CategoryProduct.objects.count(),
             'honors': Honor.objects.count(),
+            'technical_achievements': TechnicalAchievement.objects.count(),
             'page_sections': PageSection.objects.count(),
             'homepage_screens': HomepageScreen.objects.count(),
+            'partners': Partner.objects.count(),
         }
 
     @staticmethod
@@ -87,11 +93,13 @@ class SeedSiteContentCommandTests(TransactionTestCase):
                 'scenario_products': 13,
                 'category_products': 12,
                 'honors': 19,
+                'technical_achievements': 21,
                 'page_sections': 17,
                 'homepage_screens': 4,
+                'partners': 14,
             },
         )
-        self.assertIn('created=150', output)
+        self.assertIn('created=185', output)
         self.assertIn('skipped=0', output)
         self.assertIn('updated=0', output)
 

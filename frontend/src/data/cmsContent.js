@@ -6,8 +6,10 @@ const contentTypes = {
   applicationScenarios: 'array',
   productCategories: 'array',
   honors: 'array',
+  technicalAchievements: 'array',
   pageSections: 'object',
   homepageScreens: 'array',
+  partners: 'array',
 }
 
 let siteContentPromise = null
@@ -26,6 +28,7 @@ function createFallbackContent() {
     applicationScenarios: [...defaultSiteContent.applicationScenarios],
     productCategories: [...defaultSiteContent.productCategories],
     honors: [...defaultSiteContent.honors],
+    technicalAchievements: [...defaultSiteContent.technicalAchievements],
     pageSections: {
       ...defaultSiteContent.pageSections,
       about: { ...defaultSiteContent.pageSections.about },
@@ -33,6 +36,7 @@ function createFallbackContent() {
       contact: { ...defaultSiteContent.pageSections.contact },
     },
     homepageScreens: defaultSiteContent.homepageScreens.map((screen) => ({ ...screen })),
+    partners: defaultSiteContent.partners.map((partner) => ({ ...partner })),
   }
 }
 
@@ -41,7 +45,7 @@ function validateCmsPayload(payload) {
   if (payload.schemaVersion !== 1) throw new Error('Unsupported CMS schemaVersion')
 
   for (const [key, type] of Object.entries(contentTypes)) {
-    if (key === 'homepageScreens' && payload[key] === undefined) continue
+    if ((key === 'homepageScreens' || key === 'technicalAchievements') && payload[key] === undefined) continue
     const value = payload[key]
     const valid = type === 'array' ? Array.isArray(value) : isRecord(value)
     if (!valid) throw new Error(`Invalid CMS content structure: ${key}`)
@@ -62,10 +66,14 @@ function mapCmsContent(payload) {
     applicationScenarios: payload.applicationScenarios,
     productCategories: payload.productCategories,
     honors: payload.honors,
+    technicalAchievements: Array.isArray(payload.technicalAchievements)
+      ? payload.technicalAchievements
+      : [...defaultSiteContent.technicalAchievements],
     pageSections: payload.pageSections,
     homepageScreens: Array.isArray(payload.homepageScreens)
       ? payload.homepageScreens
       : defaultSiteContent.homepageScreens,
+    partners: payload.partners,
   }
 }
 

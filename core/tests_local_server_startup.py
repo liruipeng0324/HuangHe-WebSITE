@@ -8,6 +8,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROBE_SCRIPT = PROJECT_ROOT / "scripts" / "check-local-server.ps1"
+LOCAL_STARTUP_SCRIPT = PROJECT_ROOT / "scripts" / "start-production.ps1"
 LAUNCHER_SCRIPT = PROJECT_ROOT / "启动网站.cmd"
 
 
@@ -103,6 +104,54 @@ class LocalServerLauncherContractTests(unittest.TestCase):
         launcher = LAUNCHER_SCRIPT.read_text(encoding="utf-8")
 
         self.assertEqual(launcher.count("-TimeoutSec 5"), 2)
+
+    def test_launcher_delegates_django_start_to_existing_local_mysql_mode(self):
+        launcher = LAUNCHER_SCRIPT.read_text(encoding="utf-8")
+
+        self.assertIn("scripts\\start-production.ps1", launcher)
+        self.assertIn("-LocalDevelopment", launcher)
+        self.assertIn('set "LOCAL_PYTHON_EXE=%PYTHON_EXE%"', launcher)
+        self.assertNotIn('-PythonPath "%PYTHON_EXE%"', launcher)
+        self.assertNotIn('-ProjectRoot "%PROJECT_ROOT%"', launcher)
+
+    def test_local_startup_uses_inherited_python_path_or_join_path_default(self):
+        startup = LOCAL_STARTUP_SCRIPT.read_text(encoding="utf-8")
+
+        self.assertIn("LOCAL_PYTHON_EXE", startup)
+        self.assertIn("Join-Path $ProjectRoot '.venv\\Scripts\\python.exe'", startup)
+
+    def test_local_startup_verifies_mysql_before_runserver_without_migrations(self):
+        startup = LOCAL_STARTUP_SCRIPT.read_text(encoding="utf-8")
+
+        for required_text in (
+            "Read-Host",
+            "-AsSecureString",
+            "MySQL84",
+            "DJANGO_DB_ENGINE",
+            "DJANGO_DB_NAME",
+            "DJANGO_DB_USER",
+            "DJANGO_DB_HOST",
+            "DJANGO_DB_PORT",
+            "DJANGO_DB_PASSWORD",
+            "connection.ensure_connection",
+            "check --database default",
+            "runserver",
+            "finally",
+        ):
+            with self.subTest(required_text=required_text):
+                self.assertIn(required_text, startup)
+
+        for forbidden_command in ("migrate", "loaddata", "flush", "makemigrations"):
+            with self.subTest(forbidden_command=forbidden_command):
+                self.assertNotRegex(startup, rf"(?i)\b{forbidden_command}\b")
+
+    def test_launcher_does_not_open_an_unverified_existing_server(self):
+        launcher = LAUNCHER_SCRIPT.read_text(encoding="utf-8")
+
+        self.assertIn('if "%SERVER_STATE%"=="0" goto :existing_server', launcher)
+        self.assertIn(":existing_server", launcher)
+
+
 
 
 if __name__ == "__main__":

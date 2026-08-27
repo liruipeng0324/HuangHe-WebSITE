@@ -2,7 +2,6 @@ from datetime import timedelta
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -15,12 +14,15 @@ from .models import (
     Honor,
     HomepageScreen,
     PageSection,
+    Partner,
     Product,
     ProductCategory,
     ProductFeature,
     ProductTag,
     ScenarioProduct,
+    TechnicalAchievement,
 )
+from .tests_image_fixtures import make_test_image_upload
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'])
@@ -34,7 +36,9 @@ class SiteContentApiTests(TestCase):
         ApplicationScenario.objects.all().delete()
         ProductCategory.objects.all().delete()
         Honor.objects.all().delete()
+        TechnicalAchievement.objects.all().delete()
         PageSection.objects.all().delete()
+        Partner.objects.all().delete()
         HomepageScreen.objects.all().delete()
         CompanyProfile.objects.all().delete()
         self.profile = CompanyProfile.objects.create(
@@ -62,14 +66,17 @@ class SiteContentApiTests(TestCase):
                 'applicationScenarios',
                 'productCategories',
                 'honors',
+                'technicalAchievements',
                 'pageSections',
                 'homepageScreens',
+                'partners',
             },
         )
         self.assertEqual(payload['schemaVersion'], 1)
         self.assertTrue(payload['updatedAt'])
         self.assertEqual(payload['pageSections'], {'about': {}, 'market': {}, 'contact': {}})
         self.assertEqual(payload['homepageScreens'], [])
+        self.assertEqual(payload['partners'], [])
 
     def test_homepage_screens_return_stable_fields_legacy_background_and_visibility_filter(self):
         first = HomepageScreen.objects.create(
@@ -119,6 +126,7 @@ class SiteContentApiTests(TestCase):
                 'title',
                 'isVisible',
                 'backgroundImage',
+                'imageMeta',
                 'legacyBackgroundPath',
                 'desktopHeightVh',
                 'mobileHeightVh',
@@ -149,18 +157,18 @@ class SiteContentApiTests(TestCase):
                 title='关于我们',
                 status='published',
                 is_visible=True,
-                background_image=SimpleUploadedFile(
-                    'new.png', b'image', content_type='image/png'
-                ),
+                background_image=make_test_image_upload('new.png'),
                 legacy_background_path='/cable-assets/old.png',
             )
 
             first_response = self.client.get('/api/site-content/')
             first_payload = first_response.json()
-            self.assertEqual(
-                first_payload['homepageScreens'][0]['backgroundImage'],
-                '/media/homepage/new.png',
+            self.assertTrue(
+                first_payload['homepageScreens'][0]['backgroundImage'].startswith(
+                    '/media/optimized/homepagescreen/'
+                )
             )
+            self.assertTrue(first_payload['homepageScreens'][0]['backgroundImage'].endswith('.webp'))
             self.assertEqual(
                 first_payload['homepageScreens'][0]['legacyBackgroundPath'],
                 '/cable-assets/old.png',
@@ -279,6 +287,7 @@ class SiteContentApiTests(TestCase):
                 'summary',
                 'specification',
                 'image',
+                'imageMeta',
                 'isFeatured',
                 'tags',
                 'featureList',
@@ -324,7 +333,10 @@ class SiteContentApiTests(TestCase):
         self.assertEqual(len(payload), 1)
         self.assertEqual(
             set(payload[0]),
-            {'key', 'title', 'englishTitle', 'description', 'icon', 'image', 'relatedProductKeys'},
+            {
+                'key', 'title', 'englishTitle', 'description', 'icon', 'image',
+                'imageMeta', 'relatedProductKeys',
+            },
         )
         self.assertEqual(payload[0]['key'], 'power-grid')
         self.assertEqual(payload[0]['title'], '电网工程')
@@ -377,13 +389,18 @@ class SiteContentApiTests(TestCase):
         payload = response.json()['honors']
 
         self.assertEqual(len(payload), 1)
-        self.assertEqual(set(payload[0]), {'key', 'title', 'year', 'category', 'description', 'image'})
+        self.assertEqual(
+            set(payload[0]),
+            {'key', 'title', 'year', 'category', 'description', 'image', 'imageMeta', 'ratio'},
+        )
         self.assertEqual(payload[0]['key'], 'quality')
         self.assertEqual(payload[0]['title'], '质量管理')
         self.assertEqual(payload[0]['year'], 2025)
         self.assertEqual(payload[0]['category'], '管理体系')
         self.assertEqual(payload[0]['description'], '质量管理能力')
         self.assertEqual(payload[0]['image'], '/cable-assets/honors/quality.png')
+        self.assertIsNone(payload[0]['imageMeta'])
+        self.assertIsNone(payload[0]['ratio'])
 
     def test_page_sections_are_published_only_and_grouped_by_page_and_section_key(self):
         PageSection.objects.create(
@@ -419,7 +436,7 @@ class SiteContentApiTests(TestCase):
         self.assertEqual(list(page_sections['about']), ['history', 'profile'])
         self.assertEqual(
             set(page_sections['about']['profile']),
-            {'sectionKey', 'title', 'subtitle', 'body', 'image'},
+            {'sectionKey', 'title', 'subtitle', 'body', 'image', 'imageMeta'},
         )
         self.assertEqual(page_sections['about']['profile']['sectionKey'], 'profile')
         self.assertEqual(page_sections['about']['profile']['title'], '公司简介')
@@ -436,7 +453,7 @@ class SiteContentApiTests(TestCase):
                 key='uploaded',
                 title='上传图',
                 status='published',
-                image=SimpleUploadedFile('new.png', b'image', content_type='image/png'),
+                image=make_test_image_upload('new.png'),
                 legacy_image_path='/cable-assets/products/old.png',
             )
             Product.objects.create(
@@ -452,7 +469,8 @@ class SiteContentApiTests(TestCase):
             products = response.json()['productCatalog']
 
         images = {item['key']: item['image'] for item in products}
-        self.assertEqual(images['uploaded'], '/media/products/new.png')
+        self.assertTrue(images['uploaded'].startswith('/media/optimized/product/'))
+        self.assertTrue(images['uploaded'].endswith('.webp'))
         self.assertEqual(images['legacy'], '/cable-assets/products/legacy.png')
         self.assertEqual(images['empty'], '')
 

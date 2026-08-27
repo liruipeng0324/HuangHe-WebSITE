@@ -34,6 +34,8 @@ describe('shared CMS content consumers', () => {
     assert.match(honorsPage, /watch\(filteredHonors/)
     assert.match(honorsPage, /onBeforeUnmount\(\(\) => \{[\s\S]*carouselTimeline\?\.kill\(\)/)
     assert.match(honorsPage, /import \{ honorGallery \} from/)
+    assert.match(honorsPage, /const ratio = getImageRatio\(record, 1\)/)
+    assert.doesNotMatch(honorsPage, /legacyPresentation\?\.ratio/)
   })
 
   it('reads footer contact details from shared company content without changing footer navigation or QR behavior', () => {

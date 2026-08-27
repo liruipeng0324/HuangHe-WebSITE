@@ -37,6 +37,7 @@ artifacts/
 .local-smoke-probe-*/
 .local-browser-probe/
 .source-release-probe-*/
+/scripts/run-local-mysql-migration.ps1
 
 # Virtualenv
 .venv/

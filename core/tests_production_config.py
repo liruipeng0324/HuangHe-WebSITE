@@ -6,18 +6,29 @@ from io import StringIO
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core import management
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 
 VALID_RELEASE_SECRET_KEY = 'release-test-secret-key-' + 'x' * 26
 
 
 class ProductionConfigurationTests(SimpleTestCase):
-    def run_settings_probe(self, extra_environment=None, remove_environment=()):
+    def run_settings_probe(
+        self,
+        extra_environment=None,
+        remove_environment=(),
+        database_engine='sqlite',
+    ):
         environment = os.environ.copy()
         for key in remove_environment:
             environment.pop(key, None)
+        if (
+            database_engine is not None
+            and 'DJANGO_DB_ENGINE' not in (extra_environment or {})
+        ):
+            environment['DJANGO_DB_ENGINE'] = database_engine
         environment.update(extra_environment or {})
         return subprocess.run(
             [
@@ -277,3 +288,71 @@ class ProductionConfigurationTests(SimpleTestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('DJANGO_DB_ENGINE', result.stderr)
+
+    def test_database_configuration_requires_engine_outside_test_commands(self):
+        result = self.run_settings_probe(
+            {'DJANGO_DEBUG': '1'},
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_DB_ENGINE',
+                'DJANGO_DB_NAME',
+                'DJANGO_DB_USER',
+                'DJANGO_DB_PASSWORD',
+                'DJANGO_DB_HOST',
+                'DJANGO_DB_PORT',
+            ),
+            database_engine=None,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('DJANGO_DB_ENGINE', result.stderr)
+
+    def test_database_configuration_keeps_explicit_sqlite_available(self):
+        result = self.run_settings_probe(
+            {'DJANGO_DEBUG': '1', 'DJANGO_DB_ENGINE': 'sqlite'},
+            remove_environment=(
+                'DJANGO_DEBUG',
+                'DJANGO_SECRET_KEY',
+                'DJANGO_ALLOWED_HOSTS',
+                'DJANGO_DB_ENGINE',
+                'DJANGO_DB_NAME',
+                'DJANGO_DB_USER',
+                'DJANGO_DB_PASSWORD',
+                'DJANGO_DB_HOST',
+                'DJANGO_DB_PORT',
+            ),
+            database_engine=None,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        contract = json.loads(result.stdout)
+        self.assertEqual(contract['database_engine'], 'django.db.backends.sqlite3')
+
+
+class AdminFramePolicyTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin_user = get_user_model().objects.create_superuser(
+            username='frame-policy-admin',
+            email='frame-policy@example.com',
+            password='test-password-not-for-production',
+        )
+
+    def setUp(self):
+        self.client.force_login(self.admin_user)
+
+    def test_simpleui_admin_pages_allow_same_origin_iframe(self):
+        for path in ('/admin/', '/admin/core/product/'):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers.get('X-Frame-Options'), 'SAMEORIGIN')
+
+    def test_admin_response_blocks_third_party_iframe(self):
+        response = self.client.get('/admin/core/product/')
+
+        self.assertEqual(response.headers.get('X-Frame-Options'), 'SAMEORIGIN')
+        self.assertNotEqual(response.headers.get('X-Frame-Options'), 'ALLOWALL')

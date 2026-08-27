@@ -1,10 +1,11 @@
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 
 from .models import (
     ApplicationScenario,
@@ -17,12 +18,15 @@ from .models import (
     HomepageScreen,
     News,
     PageSection,
+    Partner,
     Product,
     ProductCategory,
     ProductFeature,
     ProductTag,
     ScenarioProduct,
+    TechnicalAchievement,
 )
+from .tests_image_fixtures import make_test_image_upload
 
 try:
     from .cms_permissions import allowed_status_choices, can_publish
@@ -42,10 +46,12 @@ CMS_MODELS = (
     ScenarioProduct,
     CategoryProduct,
     Honor,
+    TechnicalAchievement,
     PageSection,
     HomepageScreen,
     News,
     ContactInquiry,
+    Partner,
 )
 
 PRIMARY_MENU_MODELS = (
@@ -54,6 +60,8 @@ PRIMARY_MENU_MODELS = (
     ProductCategory,
     ApplicationScenario,
     Honor,
+    TechnicalAchievement,
+    Partner,
     PageSection,
     HomepageScreen,
     News,
@@ -83,9 +91,11 @@ PUBLISHABLE_MODELS = (
     Product,
     ProductCategory,
     Honor,
+    TechnicalAchievement,
     PageSection,
     News,
     HomepageScreen,
+    Partner,
 )
 
 KEY_MODELS = (
@@ -94,6 +104,8 @@ KEY_MODELS = (
     Product,
     ProductCategory,
     Honor,
+    TechnicalAchievement,
+    Partner,
     HomepageScreen,
 )
 
@@ -344,7 +356,8 @@ class CmsAdminTests(TestCase):
             ApplicationScenario: {'created_at', 'updated_at'},
             Product: {'created_at', 'updated_at'},
             ProductCategory: {'created_at', 'updated_at'},
-            Honor: {'created_at', 'updated_at'},
+    Honor: {'created_at', 'updated_at'},
+            TechnicalAchievement: {'created_at', 'updated_at'},
             PageSection: {'created_at', 'updated_at'},
             HomepageScreen: {'created_at', 'updated_at'},
             News: {'created_at', 'updated_at'},
@@ -368,7 +381,7 @@ class CmsAdminTests(TestCase):
                 self.assertTrue(child_models.issubset(inline_models))
 
     def test_image_admins_expose_thumbnail_columns(self):
-        for model in (ApplicationScenario, Product, Honor, PageSection, HomepageScreen, News):
+        for model in (ApplicationScenario, Product, Honor, TechnicalAchievement, PageSection, HomepageScreen, News):
             with self.subTest(model=model.__name__):
                 self.assertIn('image_thumbnail', self.admin_for(model).list_display)
 
@@ -380,6 +393,39 @@ class CmsAdminTests(TestCase):
         thumbnail = news_admin.image_thumbnail(news)
         self.assertIn('<img', str(thumbnail))
         self.assertIn('news/headline.png', str(thumbnail))
+
+    @override_settings(MEDIA_URL='/media/')
+    def test_honor_admin_add_saves_uploaded_image_and_optimized_variant(self):
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            user = get_user_model().objects.create_user(
+                username='honor-image-editor',
+                password='not-used',
+            )
+            request = self.request_for(user)
+            honor_admin = self.admin_for(Honor)
+            form_class = honor_admin.get_form(request)
+            form = form_class(
+                data={
+                    'key': 'admin-uploaded-honor',
+                    'title': '后台上传证书',
+                    'status': 'draft',
+                    'sort_order': '0',
+                    'year': '',
+                    'category': '',
+                    'description': '',
+                    'legacy_image_path': '',
+                },
+                files={'image': make_test_image_upload('certificate.png')},
+            )
+
+            self.assertTrue(form.is_valid(), form.errors)
+            honor = form.save(commit=False)
+            honor_admin.save_model(request, honor, form, change=False)
+            honor.refresh_from_db()
+
+            self.assertTrue(honor.image.name.endswith('certificate.png'))
+            self.assertTrue(honor.optimized_image.name.endswith('.webp'))
+            self.assertEqual((honor.image_width, honor.image_height), (1200, 800))
 
     def test_homepage_screen_admin_exposes_cms_controls_and_background_thumbnail(self):
         homepage_admin = self.admin_for(HomepageScreen)

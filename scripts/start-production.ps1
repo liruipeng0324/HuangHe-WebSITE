@@ -2,7 +2,8 @@
 param(
   [string]$ProjectRoot = '',
   [string]$BindHost = $(if ($env:WAITRESS_HOST) { $env:WAITRESS_HOST } else { '127.0.0.1' }),
-  [int]$Port = $(if ($env:WAITRESS_PORT) { [int]$env:WAITRESS_PORT } else { 8000 })
+  [int]$Port = $(if ($env:WAITRESS_PORT) { [int]$env:WAITRESS_PORT } else { 8000 }),
+  [switch]$LocalDevelopment
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,129 @@ $pidPath = Join-Path $runtimeDirectory 'waitress.pid'
 $stdoutPath = Join-Path $runtimeDirectory 'waitress.out.log'
 $stderrPath = Join-Path $runtimeDirectory 'waitress.err.log'
 $python = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
+
+function Invoke-LocalDevelopment {
+  param(
+    [Parameter(Mandatory)] [string]$Root,
+    [Parameter(Mandatory)] [string]$Python,
+    [Parameter(Mandatory)] [string]$BindAddress,
+    [Parameter(Mandatory)] [int]$ListenPort
+  )
+
+  $manage = Join-Path $Root 'manage.py'
+  if (-not (Test-Path -LiteralPath $Python)) {
+    throw "Python runtime not found: $Python"
+  }
+  if (-not (Test-Path -LiteralPath $manage)) {
+    throw "manage.py not found: $manage"
+  }
+
+  $service = Get-Service -Name 'MySQL84' -ErrorAction SilentlyContinue
+  if ($null -eq $service) {
+    throw 'MySQL84 Windows service was not found. Start or install MySQL Server 8.4 before running the site.'
+  }
+  if ($service.Status -ne 'Running') {
+    throw "MySQL84 Windows service is not running (status: $($service.Status)). Start it before running the site."
+  }
+
+  $passwordPointer = [IntPtr]::Zero
+  $securePassword = $null
+  $databaseEnvironmentNames = @(
+    'DJANGO_DB_ENGINE',
+    'DJANGO_DB_NAME',
+    'DJANGO_DB_USER',
+    'DJANGO_DB_PASSWORD',
+    'DJANGO_DB_HOST',
+    'DJANGO_DB_PORT'
+  )
+
+  try {
+    $securePassword = Read-Host -Prompt 'MySQL password' -AsSecureString
+    $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+
+    $databaseEnvironment = [ordered]@{
+      DJANGO_DB_ENGINE = 'mysql'
+      DJANGO_DB_NAME = 'web_building_d'
+      DJANGO_DB_USER = 'web_building_d'
+      DJANGO_DB_HOST = '127.0.0.1'
+      DJANGO_DB_PORT = '3306'
+    }
+    foreach ($name in $databaseEnvironment.Keys) {
+      $value = [string]$databaseEnvironment[$name]
+      if ([string]::IsNullOrWhiteSpace($value)) {
+        throw "$name is missing from the local MySQL startup configuration."
+      }
+      [Environment]::SetEnvironmentVariable($name, $value, 'Process')
+    }
+    [Environment]::SetEnvironmentVariable(
+      'DJANGO_DB_PASSWORD',
+      [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer),
+      'Process'
+    )
+    [Environment]::SetEnvironmentVariable('DJANGO_SETTINGS_MODULE', 'config.settings', 'Process')
+
+    $identityProbe = @'
+from django.db import connection
+connection.ensure_connection()
+print('ENGINE=' + connection.vendor)
+print('NAME=' + str(connection.settings_dict.get('NAME', '')))
+print('HOST=' + str(connection.settings_dict.get('HOST', '')))
+print('PORT=' + str(connection.settings_dict.get('PORT', '')))
+'@
+    $probeOutput = @(& $Python $manage shell -c $identityProbe 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+      throw 'Django MySQL identity check failed. The server was not started.'
+    }
+
+    $probeLines = @($probeOutput | ForEach-Object { $_.ToString().Trim() })
+    $expectedIdentity = @(
+      'ENGINE=mysql',
+      'NAME=web_building_d',
+      'HOST=127.0.0.1',
+      'PORT=3306'
+    )
+    foreach ($line in $expectedIdentity) {
+      if ($probeLines -notcontains $line) {
+        throw "Django MySQL identity check did not return the expected value: $line"
+      }
+      Write-Output $line
+    }
+
+    $checkOutput = @(& $Python $manage check --database default 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+      throw 'Django check --database default failed. The server was not started.'
+    }
+    $checkOutput | Write-Output
+
+    Write-Output "Starting Django at http://${BindAddress}:$ListenPort ..."
+    & $Python $manage runserver "$BindAddress`:$ListenPort" --noreload
+    if ($LASTEXITCODE -ne 0) {
+      throw "Django runserver exited with code $LASTEXITCODE."
+    }
+  }
+  finally {
+    if ($passwordPointer -ne [IntPtr]::Zero) {
+      [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
+    }
+    $securePassword = $null
+    Remove-Variable passwordPointer -ErrorAction SilentlyContinue
+    Remove-Variable securePassword -ErrorAction SilentlyContinue
+    foreach ($name in $databaseEnvironmentNames) {
+      [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+    }
+    [Environment]::SetEnvironmentVariable('DJANGO_SETTINGS_MODULE', $null, 'Process')
+  }
+}
+
+if ($LocalDevelopment) {
+  $localPython = if ([string]::IsNullOrWhiteSpace($env:LOCAL_PYTHON_EXE)) {
+    $python
+  } else {
+    $env:LOCAL_PYTHON_EXE
+  }
+  Invoke-LocalDevelopment -Root $ProjectRoot -Python $localPython -BindAddress $BindHost -ListenPort $Port
+  exit $LASTEXITCODE
+}
 
 $debug = [Environment]::GetEnvironmentVariable('DJANGO_DEBUG', 'Process')
 $safeDebugValues = @('0', 'false', 'no', 'off')

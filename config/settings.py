@@ -12,8 +12,11 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 
 from django.core.exceptions import ImproperlyConfigured
+
+from .admin_menu import SIMPLEUI_CONFIG
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -108,7 +111,15 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-_database_engine = os.environ.get('DJANGO_DB_ENGINE', 'sqlite').strip().lower()
+_database_engine = os.environ.get('DJANGO_DB_ENGINE', '').strip().lower()
+if not _database_engine:
+    _is_manage_test_command = len(sys.argv) > 1 and sys.argv[1] == 'test'
+    if _is_manage_test_command:
+        _database_engine = 'sqlite'
+    else:
+        raise ImproperlyConfigured(
+            'DJANGO_DB_ENGINE must be explicitly set to mysql or sqlite.'
+        )
 
 if _database_engine == 'sqlite':
     DATABASES = {
@@ -140,6 +151,7 @@ elif _database_engine == 'mysql':
             'PORT': os.environ.get('DJANGO_DB_PORT', '3306').strip() or '3306',
             'OPTIONS': {
                 'charset': 'utf8mb4',
+                'collation': 'utf8mb4_0900_ai_ci',
             },
         }
     }

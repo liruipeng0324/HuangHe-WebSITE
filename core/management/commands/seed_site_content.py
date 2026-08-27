@@ -12,11 +12,13 @@ from core.models import (
     Honor,
     HomepageScreen,
     PageSection,
+    Partner,
     Product,
     ProductCategory,
     ProductFeature,
     ProductTag,
     ScenarioProduct,
+    TechnicalAchievement,
 )
 
 
@@ -197,6 +199,38 @@ def _seed_site_content(mode):
                     'category': item['category'],
                     'description': item['description'],
                     'legacy_image_path': item['image'],
+                    'status': 'published',
+                    'sort_order': sort_order,
+                },
+                mode,
+                stats,
+            )
+
+        for sort_order, item in enumerate(frozen.TECHNICAL_ACHIEVEMENTS):
+            _ensure(
+                TechnicalAchievement,
+                {'key': item['key']},
+                {
+                    'title': item['title'],
+                    'category': item.get('category', ''),
+                    'description': item.get('description', ''),
+                    'ratio': item.get('ratio', 1),
+                    'legacy_image_path': item.get('image', ''),
+                    'status': 'published',
+                    'sort_order': sort_order,
+                },
+                mode,
+                stats,
+            )
+
+        for sort_order, item in enumerate(frozen.PARTNERS):
+            _ensure(
+                Partner,
+                {'key': item['key']},
+                {
+                    'name': item['name'],
+                    'description': item.get('description', ''),
+                    'legacy_image_path': item.get('image', ''),
                     'status': 'published',
                     'sort_order': sort_order,
                 },

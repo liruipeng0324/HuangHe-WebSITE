@@ -1,6 +1,5 @@
 from tempfile import TemporaryDirectory
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 
 from .cms_api import build_site_content_payload
@@ -12,12 +11,15 @@ from .models import (
     Honor,
     HomepageScreen,
     PageSection,
+    Partner,
     Product,
     ProductCategory,
     ProductFeature,
     ProductTag,
     ScenarioProduct,
+    TechnicalAchievement,
 )
+from .tests_image_fixtures import make_test_image_upload
 
 
 def _load_query_service():
@@ -46,7 +48,9 @@ class ContentTestCase(TestCase):
         ApplicationScenario.objects.all().delete()
         ProductCategory.objects.all().delete()
         Honor.objects.all().delete()
+        TechnicalAchievement.objects.all().delete()
         PageSection.objects.all().delete()
+        Partner.objects.all().delete()
         HomepageScreen.objects.all().delete()
         CompanyHighlight.objects.all().delete()
         CompanyProfile.objects.all().delete()
@@ -198,7 +202,7 @@ class ImageUrlServiceTests(ContentTestCase):
             uploaded = Product.objects.create(
                 key='uploaded',
                 title='Uploaded',
-                image=SimpleUploadedFile('new.png', b'image', content_type='image/png'),
+                image=make_test_image_upload('new.png'),
                 legacy_image_path='/legacy/old.png',
             )
             legacy = Product.objects.create(
@@ -207,7 +211,8 @@ class ImageUrlServiceTests(ContentTestCase):
             empty = Product.objects.create(key='empty', title='Empty')
 
             resolve_image_url = _load_image_service()
-            self.assertEqual(resolve_image_url(uploaded), '/media/products/new.png')
+            self.assertTrue(resolve_image_url(uploaded).startswith('/media/optimized/product/'))
+            self.assertTrue(resolve_image_url(uploaded).endswith('.webp'))
             self.assertEqual(resolve_image_url(legacy), '/legacy/legacy.png')
             self.assertEqual(resolve_image_url(empty), '')
 
@@ -290,8 +295,10 @@ class SiteContentPayloadServiceTests(ContentTestCase):
                 'applicationScenarios',
                 'productCategories',
                 'honors',
+                'technicalAchievements',
                 'pageSections',
                 'homepageScreens',
+                'partners',
             },
         )
         self.assertEqual(payload['schemaVersion'], 1)
